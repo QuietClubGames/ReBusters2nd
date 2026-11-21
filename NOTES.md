@@ -1,0 +1,256 @@
+# Beast Busters: Second Nightmare recomp: working notes
+
+A static recompilation of Beast Busters: Second Nightmare (SNK / ADK, 1998, Hyper Neo Geo 64; MAME set
+`bbust2`), built from ReSho 64 (`D:\SamSho 64`), which was built from ReBuriki (`D:\Buriki`). Their
+`NOTES.md` files are the reference for the board and the runtime; this file has only what differs.
+
+## Where things stand (2026-11-21, first session)
+
+- Translated (1,587 game functions + 35 BIOS services), compiles, links: `recomp\bbust2.exe`.
+- Headless: power on, warning, SNK logo, story, attract cut-scenes, title, how-to-play, high scores, demo
+  play: 20,000 frames with no error. A scripted game (coin, start, Stage 1) plays.
+- Window with the enhanced (Direct3D 11) renderer: title and Stage 1 at full speed.
+- **Guns:** aim and buttons work through the I/O board's real firmware. The mouse is player 1's gun
+  (left fire, right pump, middle bomb); keys / d-pad / stick move the sight. Checked with scripted aim at six
+  pixels: the game's sight lands centred on each. **Not yet tried with a real mouse by a person.**
+- Since then (sections below): three players on mice / keys / controllers, the arcade options in the menu,
+  proportional stick aiming, a light-gun border, online play with aim, a whole-game graphics check, the
+  name **ReBusters 2nd** and the installer. Not done: menu art, widescreen.
+
+## Layout and loading (like Buriki One, not like Samurai Shodown 64)
+
+- Cart header +0x50: source 0x04100000, destination 0, 0x100000 words (4 MB), entry **0x80008000**. The BIOS
+  copies cart 0x100000-0x4FFFFF to RAM 0 and jumps there; there is no loader of the game's own.
+- `tools/build_image.py` writes `work/bbust2_ram_80000000.bin` (that 4 MB) and the 16 MB program.
+- RAM: 0x80000180 exception handler (by hand in `hw.cpp`); 0x80004000-0x80007FFF an exact copy of the BIOS
+  services (BIOS 0x8000); 0x80008000-0x80089440 the game's code (the only range recompiled, `GAME_RANGES` in
+  `tools/sections.py`); then data. gp = 0x80181F90, stack starts at 0x80008000, bss 0x801840D0-0x801BE0D0.
+- Interrupts: the handler pushes 0x48 bytes, then 0x18 more, and calls the dispatcher **0x8000F890** (Buriki
+  One's shape). `hw_events` does that. Syscalls go to the BIOS; other exceptions to 0x8000F190 (crash path).
+- ROMs (MAME `ROM_START( bbust2 )`): program `004-pr01a..04a` (two pairs); tiles `sc01-04` (16 MB, two
+  pairs); sprites `sp01-08`; textures `tx01-04` (the other twelve are copies); vertices `vt01-03` (one bank,
+  0xC00000); sound `sd01-03`.
+
+## Kernel functions (`runtime/kernel.cpp`, `ignored` in `bbust2.toml`)
+- 8000AA10 TLB entry (Buriki's 800C5C90), 8000AAE0 random (cycle counter, table at 0x80089590),
+  8000EC90 / 8000ED90 / 8000EE90 / 8000EF90 / 8000F090 cache and FPU control (nothing to do; the
+  registers they leave are set), 8000F190 crash path (hw_fatal). BIOS: the same four as ReBuriki.
+- `tools/find_kernel_funcs.py` now also flags `cache` instructions (N64Recomp stops on them).
+
+## BIOS services
+- This game calls BIOS services through a dispatcher, `func_800158B0`: the service's address is read from the
+  table at 0x80004000 (BIOS 0x8000). It uses many more of them than the fighting games (video reset 9FC08148,
+  text 9FC08270 / 9FC08228, ...). So the BIOS section now has every entry of that table
+  (`tools/bios_seeds.txt`), except **9FC08C00**, whose jumps N64Recomp can't follow (not seen called).
+- The services call each other with `bal` and return with `jr` through a register holding a copy of ra
+  (t8, t9, t1, s0, s6, v1, a0). N64Recomp emits those as calls through a pointer, which called address 0.
+  `tools/fix_generated.py` turns every such `jr` inside a `func_9FC...` into a return (18 of them).
+
+## Translator fixes
+- Jump table walked with a pointer in `func_80017AB0` (jr at 0x80017B30, table 0x800A4320, six entries):
+  `tools/manual_jump_tables.txt`.
+
+## Gun aim (2026-11-21)
+- MAME `hng64_shoot`: IN0 = P1 trigger 01, pump 02, bomb 04, P2 the same at 10/20/40; IN1 = P3 01/02/04,
+  start 1-3 10/20/40; IN2 = coin 1-3 01/02/04, service 1-3 10/20/40, test 80; IN3 = debug switches; AN0-AN5
+  = X/Y of guns 1-3 (MAME: AD stick, reversed). The I/O MCU's ADC reads them (`io_board.cpp`
+  `analog_in`), so the real firmware passes them to the game.
+- The game's own how-to-play says: move the gun to move the sight, pull the trigger to fire, pull the pump to
+  reload, press the button for a bomb.
+- **Measured** (script `p1x:` / `p1y:` raw values, the sight is sprite #128, 32 x 32, `BBUST2_SPRITES`):
+  sight centre x = 256 + (128 - adc_x) * 2, y = 192 + (128 - adc_y) * 2 on the 512 x 448 picture. Both
+  reversed, 2 pixels a step: adc_x 255..0 spans the whole width, adc_y 224..0 the whole height (the guns
+  could point a little above the screen). That is with a fresh save memory; a gun adjustment in the Test menu,
+  if there is one, would change it (not looked at).
+- `input.cpp aim_to_adc` uses that. Script controls `p1px:X` / `p1py:Y` aim at a pixel through the same
+  conversion; checked at six points (corners, edges, centre): the sight's sprite lands at X-16, Y-16 each time.
+- Mouse: `fe_read_mouse` (pointer on the 4:3 picture from `picture_rect`, so it is right in every picture
+  shape; widescreen sides clamp to the arcade edge). It sets player 1's aim whenever it moves; buttons follow
+  Windows' left-handed setting. The Windows pointer is hidden over the game (the game draws a sight).
+
+## Gun speakers (2026-11-21): the missing sounds
+- The user's report after the first play: no sound for reloading, the continue screen or its countdown.
+- Cause: the sound chip can send each voice to the stereo pair and/or one of eight individual outputs.
+  The cabinet has a speaker in each gun on three of them (MAME `hng64_audio_bbust2`: OUT2 gun 1, OUT7
+  gun 2, OUT6 gun 3). The fighting games' port ignored the individual outputs (on their boards those are an
+  optional rear speaker and subwoofer), so everything for the guns was lost.
+- Fix (`l7a1045.cpp`): sends to OUT2 / OUT7 / OUT6 are mixed into the stereo pair, panned left / centre /
+  right (gains 230/90, 170/170, 90/230 out of 256). MAME's send formula; its output order (`channel_remap`).
+- Checked with a recorded scripted game (12,000 frames): 1.63 million samples went to gun 1's speaker (all
+  previously dropped), about 64,000 each to guns 2 and 3; the level rises at each pump press; 2 clipped
+  samples in the whole recording. The sound run's last log line now counts samples per output.
+
+## Frame rate (2026-11-21)
+- Picture: the game sets 512 x 448 (tcram 0x08 = 0x200 / 0x1C0); MAME `tcram_w` gives that mode 59.430077 Hz,
+  "appears to sync with hardware". The front end already paces to 59.43 Hz. Correct.
+- Game speed: with ReBuriki's untuned 50,000 ticks a frame the game ran out of time in play. `BBUST2_LOGVBL`
+  showed 27-43 of every 600 vblanks arriving inside `func_8001F7D4` (deep in the frame's work) instead of the
+  idle wait, and the game's step counter **0x801824F0** (+1 per game step) went up 573 in 600 frames: about
+  4.5% slow, more in busy moments.
+- Default now **400,000** (`main.cpp`). The fixed tick delays that stand for hardware time (3D list FIFO
+  interrupt 200, I/O MCU catch-up slice 256, MCU INT0 pulse 32) are scaled by ticks_per_frame / 50000, so they
+  last the same game time as before.
+- Checked: 20,000 frames of scripted play (constant fire and reload, a continue, game over, a new game):
+  0x801824F0 +600 in every one of 23 windows of 600 frames; every vblank arrives in the idle wait
+  (`func_80015294` or `func_8000F790`, both at sp 0x80007FC0). Sound samples for 20,000 frames: 14,866,753
+  (59.43 Hz x 44.1 kHz expects 14.84 M; 14,865,765 at the old budget), so sound timing is unchanged.
+  A paced 1195 x 896 window with enhanced graphics: 59 fps in every report through play, the picture taking
+  about 1.4 ms of each 16.8 ms frame. Headless speed went from about 183 to 163 frames a second.
+- Not known: whether the real board slows down in its heaviest scenes. A reference video of the arcade would
+  tell; the recomp now never slows down.
+
+## Three players and several mice (2026-11-21)
+- **Cabinet size.** Test menu > SYSTEM OPTIONS > COIN/CREDIT SETTING > CREDIT DISPLAY is 2 or 3: the number of
+  guns. The game's default is 2, which shows two player panels and ignores player 3. Save memory byte 0x2022
+  (1 = two, 2 = three); found by toggling it and comparing save memory files (an exit from the whole options
+  menu is needed before the game writes it).
+- **Settings in RAM.** The save memory's settings block (0x2000: "(C)ADK Fri Jun 12 16:22:40 1998", one byte per
+  option from 0x2020) is copied at power on to RAM 0x8019B670 (`func_800162E0`, which also writes the defaults to
+  a blank save memory; `func_80015A88` fills in the region from BIOS byte 0x4000), and the game reads the copy.
+  CREDIT DISPLAY is further copied once, by `func_80020D60`, to the word gp + 0x257C (0x8018450C), which about
+  80 places read as the number of guns. `hw_game_option_set` writes the save memory, the RAM copy and, for this
+  option, that word: changes apply at once, no restart.
+- **Default three.** A new install (no nvram.bin) sets CREDIT DISPLAY 3 a few seconds after the game has written
+  its defaults (`fe_nvram.cpp`; only in a window, where the save memory is kept). Checked at real speed with a
+  fresh save memory: three players join on the very first start. Menu: Game > Players (Two / Three).
+  The user's own `recomp\nvram.bin` (made before this) was set to three by hand; the old one is
+  `recomp\nvram_before_3players.bin`.
+- **Controls for three.** Keys, controller layouts, controls.ini (`p3_...`) and the menu's Player choice have a
+  player 3; the third connected controller is player 3. Keys: P3 aims with I K J L, U fire, O pump, P bomb,
+  3 start, 7 coin. Controller schemes renamed for a gun game: Standard (RT or A fire, RB or X pump, LB or B bomb,
+  both sticks aim) and Face buttons (A fire, B pump, X bomb). controls.ini names: up down left right trigger
+  pump bomb unused start coin. Input scripts accept p3... and coin3.
+- **Mice** (`frontend/fe_mice.cpp`, menu Controls > Mice): "One player" (default) keeps the Windows pointer as
+  player 1's gun. "One per player" reads every mouse through Raw Input; each mouse's first left click makes it
+  the next free player's gun (that click doesn't fire); "Choose mice again" forgets the assignments. Mice that
+  report movements move their sight by `mouse_speed` percent of a window pixel per count; devices that report
+  positions (most PC light guns, pen tablets) point directly (screen or whole desktop coordinates, then the 4:3
+  picture). Buttons: left fire, right pump, middle bomb (swapped for left-handed Windows), back side button coin,
+  forward side button Start (also in "One player" mode). While players own mice the pointer is kept inside the
+  window (ClipCursor), released when the menu opens or the window loses focus.
+- **Tests.** `BBUST2_TEST_MICE="F:D:dx,dy,buttons;..."` makes up Raw Input from mouse D on frame F (window runs;
+  it also leaves the real pointer unclipped). Three made-up mice joined by click order, put in coins and pressed
+  Start with their side buttons, and moved: the three sights ended within a pixel of the expected places
+  (blue 112,108 / red 368,208 / yellow 240,332 sprite corners). Scripted three-player game: three sights at the
+  aimed pixels. Not tested: real second and third mice, a real PC light gun, a third real controller.
+- **Open:** the game also reads and writes 0x1F804000-0x1F804FFF (three records about 0x40C apart, perhaps one per
+  player), past the 16 KB save memory. MAME maps nothing there either; nothing seen going wrong.
+
+## Arcade options (2026-11-21)
+- Found with `tools/testmenu.py` (rewritten for this game's Test menu: BOMB moves the cursor, TRIGGER enters or
+  changes, each press held 20 frames; a change is saved only after leaving the menus, so every walk ends at
+  EXIT). The settings block: save memory 0x2000 "(C)ADK Fri Jun 12 16:22:40 1998", then one byte each:
+
+  | nvram | Test menu | values |
+  |---|---|---|
+  | 0x2020 | (region the block was made for) | 1 Japan, 2 USA, 3 Korea, 4 export (the BIOS's) |
+  | 0x2021 | COIN/CREDIT > FREE PLAY | 0 off, 1 on |
+  | 0x2022 | COIN/CREDIT > CREDIT DISPLAY | 1 = two guns, 2 = three |
+  | 0x2023 | COIN/CREDIT > COIN | 0-8 = 1-9 coins for 1 credit, 9-16 = 1 coin for 9-2 credits |
+  | 0x2024 | COIN/CREDIT > CONTINUE | 0 = 1 coin 1 credit, 9-16 as COIN (1-8 not offered) |
+  | 0x2025 | GAME OPTIONS > DEMO SOUND TRACK | 0 all the time, 1 once every 2, 2 once every 4, 3 BGM off, 4 sound off |
+  | 0x2026 | GAME OPTIONS > LANGUAGE | 1 Japanese, 2 English |
+  | 0x2027 | GAME OPTIONS > DIFFICULTY | 0 easy, 1 normal, 2 hard, 3 hardest |
+  | 0x2028 | GAME OPTIONS > VIOLENCE | 0 green blood no meat, 1 green + meat, 2 red no meat, 3 red + meat |
+
+- Defaults by BIOS: Japan language 1, violence 1; USA language 2, violence 3; export language 2, violence 1;
+  Korea language 2, violence 0. Changing the BIOS keeps an existing block (0x2020 is not rewritten).
+- `tools/optram.py`: with each option changed, the only RAM difference at frame 1500 is the RAM copy
+  (0x80199670 + offset; language also changes text drawn), so `hw_game_option_set` writing the save memory
+  and the copy applies an option at once. Free play checked: Start with no coin goes through the how-to-play
+  screens into Stage 1.
+- Menu: all of them on the Game page (Players, Free play, Difficulty, Blood and gore, Language, Demo sound,
+  Coin price, Continue price; the prices are greyed out with free play on), then the BIOS region.
+
+## Stick aiming (2026-11-21)
+- Sticks no longer act as 8-way directions: `fe_read_sticks` gives each player's stick deflection (dead zone
+  taken out and rescaled), and `step_aim` (input.cpp) moves the sight at 1.25 screens/s x tilt squared x
+  the Stick speed setting, building to 1.5x after 0.5 s at full tilt. Keys and the d-pad start at 0.6 x 1.1
+  screens/s and reach 1.25 x after 0.4 s. Measured in Stage 1 (sprite #128): full tilt 15 frames moved the
+  sight 170 px, keys 15 frames 104 px, as computed.
+- Menu: Controls (second group) > Stick speed, 25-300 %. settings.ini `stick_speed`.
+
+## Light-gun border (2026-11-21)
+- Display > Light-gun border (Off / Thin / Medium / Thick = 2 / 3.5 / 5 % of the window's height): a white frame
+  round the picture for Sinden guns. `picture_rect` fits the picture inside the frame, so nothing is covered
+  and mouse / light-gun positions map to the smaller picture; `draw_gun_border` (fe_d3d11.cpp) draws it.
+  settings.ini `gun_border`.
+
+## Online play (2026-11-21)
+- The controls word is 32 bits (protocol 2, build string "BBust2 netplay 1"): buttons in bits 0-9, the gun's
+  X and Y values (as the I/O board reads them) in bits 10-17 and 18-25. Each PC sends its own Player 1
+  controls; its own sight is kept in `g_local_aim` (moved by its mouse, stick and keys, not part of the saved
+  state). Host = player 1, joiner = player 2; player 3's gun is centred and unused online.
+- `WAIT_SP` is this game's: 0x80007FC0 (both its wait loops, `func_8000F790` and `func_80015294`, `BBUST2_LOGVBL`).
+  With ReSho 64's value no state was ever saved and online play ran in lock step (waiting for the other PC every
+  frame). Save-state test (`BBUST2_SAVETEST=5000,8,40,loop,novideo`): 40 of 40 replays identical.
+- The aim travels XOR 0x80 / 0x70 so that the all-zero word (frames before any controls) is the screen's centre,
+  as in an ordinary run.
+- `tools/netplay_test.py` gives both copies random aim as well (every script step names `px` / `py`). Results:
+  5,000 frames 30 ms +10 2% loss pass (381 / 90 rollbacks, 0.9 ms a replayed frame); 12,000 frames 80 ms +30 5%
+  loss, seeds 3 and 5, pass 199 of 199; 8,000 frames delay 3, 120 ms +40 10% loss pass 133 of 133.
+- The memory comparison leaves out the dead stack below `WAIT_SP` and the sound queue words gp + 0x2410..0x242F:
+  before that, about one check in 200 differed there (the sound board runs outside the rollback, so its answers
+  can reach the two PCs a frame apart) and the next check agreed; the games always ended identical.
+  `BBUST2_NET_DUMP=folder,first,last` saves main RAM of the checked frames (first = 0: page hashes of all of them).
+- Not tried between two real PCs.
+
+## Graphics check (2026-11-21)
+- `tools/autoplay.py` writes a script in which three players sweep their sights, fire, reload, bomb and press
+  Start (free play); `tools/compare_renderers.py` puts the headless renderer's dumps next to the enhanced
+  renderer's window screenshots of the same frames.
+- Headless, 160,000 frames (`autoplay_long.txt`, free play): the three computer players clear all six stages and
+  the final boss, see the ending, the BEST UNIT table and the attract loop again. Frames every 300 / 400 looked
+  at stage by stage: nothing missing, wrong-coloured or broken was seen (none checked against a reference).
+- Enhanced renderer, the first 60,000 frames (Stages 1-4) at the same frames: matches the headless pictures
+  throughout. The two runs drift apart by a frame or so (scores 10 points apart, a hit flash in one and not the
+  other): a window run reads the real clock, so it is not the same run; not a drawing difference.
+
+## Widescreen
+- ReSho 64's widescreen picture shape and its two options are left out of the menu (settings clamp the shape
+  to 0-2): not made for this game yet.
+
+## Name and installer (2026-11-21)
+- The PC version is **ReBusters 2nd** (file names ReBusters2nd), chosen by the owner. `product.h`,
+  `tools/install/product.py`, the README files and Setup's texts updated; Setup's ROM list is this game's
+  (26 files of bbust2.zip by size and CRC).
+
+## Menu art and icons (2026-11-21)
+- The owner chose the title screen without the guns and text along the bottom. All of that (SNK logo,
+  copyright line, coin / credit lines, PRESS START, the guns) is tilemap layer 0; the logo is sprites #128-137
+  and the building is 3D. `BBUST2_TITLE_ART=file.bmp` (video.cpp) plays to the title (known by sprite #128 at
+  0x00F00090, tile 0x30D00C; first seen at frame 3293 from a blank save memory), hides layer 0, saves the
+  frame 150 frames later and exits. Same picture with the Japanese and USA BIOS.
+- Setup (`build_from_rom.py`, `make_rom_art`) does that with the newly built game, puts it next to the game as
+  `menu_art.bmp` (the menu loads it like a player's own menu_art.png, which still wins), makes the game's icon
+  from a 420-pixel square round the logo (`tools/install/rom_art.py`, plain Python: BMP in, PNG-in-ICO out) and
+  links the game again with it. Nothing made from the ROMs is in the download. If any of it fails the install
+  goes on with a plain menu and the gun-sight icon. Uninstall removes menu_art.bmp.
+- Setup.exe's own icon (it exists before any ROM is chosen) is our own drawing: a red and gold gun sight on the
+  menu's dark tile (`make_package.py`, `make_icon`). It replaces ReSho 64's "64" tile.
+- `menu_art.cpp` (ReSho 64's fighter illustrations) is now an empty list.
+
+## Developers' menu and hidden things (2026-11-21)
+- Looked for anything hidden (the owner asked about uncensored options and unlockables): the program ROM's text
+  searched for debug, secret, cheat and the like, and the developers' menu found and tried.
+- **Gore:** the most there is, red blood with flying body parts ("MEAT ON"), is the operator's own VIOLENCE
+  setting, already on the Game page ("Blood and gore: Red blood"). Nothing beyond it in the code. The USA BIOS
+  defaults to it; Japan and export default to green blood with parts, Korea to green without.
+- **Developers' menu** (`tools/devmenu.py`): the game's main loop runs the mode word gp + 0x530 (0x801824C0)
+  through a switch at 0x800B0028 (`func_80021620`); it starts at 3 (normal boot). Mode 1 sets up and mode 2 shows
+  "MAIN MENU" (table at 0x800AFE00: { mode, label }; built "Tue Jul 28 02:01:33 1998"): PLAY ST1-ST5 (modes 0x0A,
+  5-8), INTERVAL 0-4 (the briefings; 4 leads to the FINAL STAGE), DAILY STAGE DATA (bookkeeping), DEBUG MODE
+  ("Design Check", a tile / sprite / palette viewer), DEMO LOOP, GAMEOVER, ENDING, COUNTRY EDIT, CONFIG, and the
+  violence, country and machine-code lines. Opened here by poking the mode word to 1.
+- It moves with input byte IN3 (bits 0 up, 1 down, 4 choose). The gun cabinet leaves IN3 unwired, so the
+  developers must have had a pad there. `in3:NN` in an input script (decimal, active low) presses it. The game's
+  input words are at 0x80192050 + port * 0x6C (+4 pressed, +6 repeat), filled by `func_8000D788` from the I/O
+  board's bytes (port 1 = IN2 << 8 | IN3).
+- PLAY ST*n* with nobody in the game goes straight to GAME OVER; a coin and Start then start a normal game from
+  Stage 1, so stage select does not work as it is. Not looked into further.
+- The high-score initials have a word filter (0x801745B0: four rude words).
+- Nothing else found: no secret options, cheat codes or unlockables in the text.
+
+## Next
+1. Widescreen (not started).
+2. Real tests by a person: extra mice, a PC light gun, three controllers, online between two PCs.

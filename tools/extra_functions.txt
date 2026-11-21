@@ -1,0 +1,8 @@
+# Function entry points the automatic discovery misses. One hex address per line.
+# A line starting with '-' removes a wrong entry: the code there belongs to the function before it.
+# 80008000: the game's entry point (cart header +0x5C); the BIOS jumps here.
+80008000
+# 8000F890: the interrupt dispatcher, called from the exception handler at 0x80000180 (done by hand in hw.cpp).
+8000F890
+# 8000F190: where the exception handler goes for exceptions other than interrupts and syscalls.
+8000F190

@@ -1,0 +1,6 @@
+# Jump tables N64Recomp does not recognise (see ReSho 64 / ReBuriki for the format).
+# One per line:  <address of the jr>  <every address the table can jump to>
+#
+# func_80017AB0: a switch inside a loop over six slots; the compiler walks the table (0x800A4320, 6 entries)
+# with a pointer in s4 instead of indexing it.
+80017B30  80017B38 80017B54
