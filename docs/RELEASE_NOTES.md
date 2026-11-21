@@ -1,0 +1,59 @@
+# ReBusters 2nd release notes
+
+## 0.1.0 (first test release)
+
+<p align="center"><img src="https://raw.githubusercontent.com/QuietClubGames/ReBusters2nd/main/docs/images/stage1.png" alt="Stage 1 with three players" width="720"></p>
+
+ReBusters 2nd is an unofficial PC version of **Beast Busters: Second Nightmare** (SNK / ADK, 1998, Hyper Neo
+Geo 64). It does not include the game: you need your own legally obtained copies of the MAME sets
+`bbust2.zip` and `hng64.zip`. Setup turns them into a native Windows program on your PC.
+
+**Download:** `ReBusters2nd-Setup.zip` below. Unzip it, run `Setup.exe` and choose your two ROM sets. Setup
+isn't code-signed, so Windows may say "Windows protected your PC": choose **More info**, then **Run anyway**.
+
+> [!WARNING]
+> **Experimental:** PC light guns, several mice at once, three controllers at once and online play have only
+> been tested on one PC with simulated devices and a simulated internet connection, never by real players on
+> real hardware. So far the game has been played for real with one mouse. Please report how they work for you.
+
+### What's in it
+
+- **The whole game, running natively:** all six stages, the bosses, the ending, the attract mode, the
+  arcade's operator menu and its saved settings and high scores.
+- **The mouse is a gun:** left click fires, right click reloads, middle click throws a bomb; the side buttons
+  insert a coin and press Start.
+- **Up to three players** on mice (one per player), keyboard or Xbox-style controllers. Sticks aim faster the
+  further you push them.
+- **PC light guns** (Sinden, GUN4IR and the like), with a white-border option for Sinden.
+- **A pause menu** (Tab / Esc, or Back + Start): display, audio, controls, game, online and system pages,
+  over the game's title screen.
+- **The arcade's settings:** players (two- or three-gun cabinet), free play, difficulty, blood and gore,
+  language, demo sound, coin and continue prices.
+- **Enhanced graphics:** the 3D redrawn at your screen's resolution. F9 switches back to the arcade's picture.
+- **Online co-op for two PCs**, with rollback.
+
+<p align="center">
+<img src="https://raw.githubusercontent.com/QuietClubGames/ReBusters2nd/main/docs/images/worm.png" alt="The giant worm on the bus" width="350"> <img src="https://raw.githubusercontent.com/QuietClubGames/ReBusters2nd/main/docs/images/chainsaw.png" alt="The chainsaw boss" width="350">
+<img src="https://raw.githubusercontent.com/QuietClubGames/ReBusters2nd/main/docs/images/menu.png" alt="The pause menu" width="350"> <img src="https://raw.githubusercontent.com/QuietClubGames/ReBusters2nd/main/docs/images/spider.png" alt="A boss fight" width="350">
+</p>
+
+### Two or three players?
+
+The arcade machine came as a two-gun or a three-gun cabinet, and the operator told the game which: **Game →
+Players** in the pause menu. New installs start at **Three**. If a third player can't join (for example with
+older save data), set it to Three. **Free play** is a separate setting on the same page: with it on, each
+player just presses their Start.
+
+### Known gaps
+
+- Not yet compared frame by frame with the arcade board.
+- Online play is for two players and connects directly: over the internet the host needs UDP port 7600
+  forwarded on their router, or both players use a virtual-LAN tool. No lobby or matchmaking.
+- The sound chip's echo effect is not reproduced. No widescreen yet.
+- Setup is not code-signed. Windows only.
+
+If something goes wrong, please open an issue and attach `bbust2.log` from the install folder (the run before
+it is `bbust2.old.log`), and `setup.log` if the problem was with installing.
+
+<sub>An unofficial fan project, not affiliated with or endorsed by SNK or ADK. Beast Busters and Hyper Neo Geo
+64 are trademarks of their owners.</sub>
