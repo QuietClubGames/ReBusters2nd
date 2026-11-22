@@ -41,6 +41,7 @@ static void apply(int save) {
     g_gun_border = g_settings.gun_border;
     g_blit_smooth = g_settings.filter == FILTER_SMOOTH;
     g_blit_scan = g_settings.filter == FILTER_SCANLINES ? 1.0f : 0.0f;
+    g_blit_crt = g_settings.filter == FILTER_CRT ? 1 : g_settings.filter == FILTER_CRT_CURVED ? 2 : 0;
     if (save && !g_no_save) settings_save(&g_settings, fe_path("settings.ini").c_str());
     // the log notes every change of the picture settings, so a report of a display problem shows what was set
     static int logged[6] = {-1, -1, -1, -1, -1, -1};
@@ -334,6 +335,11 @@ static void controller(float dt) {
 
 void menu_host_frame(float dt) {
     keyboard();
+    {   // the mouse over the open menu (fe_window.cpp queues it with the keys)
+        int ev;
+        float x, y;
+        while (video_pop_mouse(&ev, &x, &y)) ui_mouse(ev, x, y);
+    }
     controller(dt);
     ui_update(dt);
     float b = ui_backdrop();

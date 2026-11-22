@@ -251,6 +251,103 @@ A static recompilation of Beast Busters: Second Nightmare (SNK / ADK, 1998, Hype
 - The high-score initials have a word filter (0x801745B0: four rude words).
 - Nothing else found: no secret options, cheat codes or unlockables in the text.
 
+## The mouse in the menu (0.1.1, 2026-11-21)
+- `ui_mouse` (menu.cpp): while drawing, the menu records its click targets (page names, the Q / E keys, rows,
+  the ‹ › arrows of the chosen row, slider tracks) and the pointer is tested against the last frame's. Moving
+  onto an enabled row chooses it (as the arrow keys would); a click is Enter on that row, or Left / Right on an
+  arrow, or sets a slider where it was clicked; a page name switches page; the wheel is Up / Down; right click
+  is Back. A soft glow marks what the pointer is on (`hover_glow`). fe_window.cpp queues WM_MOUSEMOVE,
+  WM_LBUTTONDOWN, WM_RBUTTONDOWN and WM_MOUSEWHEEL in the menu's coordinates (1080 units tall) only while the
+  menu is open; fe_menu_host.cpp hands them over with the keys. The pointer now shows over the open menu in
+  full screen too. Ignored while a control is being changed or a dialog is up; right click cancels typing.
+- fe_mice.cpp: after the menu has been open, mouse buttons count again only once all are let go, so the click
+  that closes the menu doesn't fire the gun.
+- (A start-up notice of the menu keys was tried and taken out again: the owner wanted that only on the project
+  page. `ui_toast_for` stays for longer notices.)
+- Tested in a window with posted mouse messages: hover, the arrow click, a page click, the wheel and right
+  click all do what they should (pictures were in recomp/mtest).
+
+## Mouse buttons (0.1.1)
+- settings `mouse_fire`, `mouse_reload`, `mouse_bomb`, `mouse_coin`, `mouse_start`: 0 left, 1 right, 2 middle,
+  3 back, 4 forward, 5 none (defaults 0-4), for every mouse in both Mice modes (`fill` in fe_mice.cpp). The
+  fire button is also the one whose first click claims a gun. Menu: Controls, Show: Mouse buttons (a third
+  group), with "Mouse defaults". Checked with made-up mice: with fire on the right button a left click no
+  longer claims a gun and a right click does.
+
+## CRT filter (0.1.1)
+- Screen filter CRT and CRT (curved) (`FILTER_CRT`, `FILTER_CRT_CURVED`; settings `screen_filter` 3, 4), in
+  fe_d3d11.cpp's picture shader. Our own, in the manner of Timothy Lottes' public-domain CRT shader (the
+  better-known CRT-Royale and CRT-Guest-Advanced are GPL, which this MIT project can't take in): 224 lines as
+  gaussian beams (exp2(-8 d^2) between the two nearest lines, sampled bilinearly), a 5x3 glow at 16%, an
+  aperture grille on the screen's pixels (one channel 1.12, the others 0.72), x1.38, in squared light. Curved:
+  `crt_warp` (fe_internal.h) bends the picture, with soft corners and slight shading; the pointer's picture
+  position goes through the same function (`video_screen_to_picture`, `video_cursor_on_picture`), so aim
+  follows the bend. Works on the enhanced picture too (its filters pass copies it and draws it back).
+- Compared at frame 4800 of the autoplay script (Stage 1) against Sharp and the old Scanlines.
+
+## Music: what each stage plays, and an unused song (2026-11-21)
+- `BBUST2_SNDCMDS=file` logs every command the game gives the sound board; `BBUST2_SND_INJECT="F:LATCH;..."`
+  gives the board a command on frame F (sound.cpp). Music is command 0x01nn (latch 0x01nn0040), 0x0081 stops.
+- The sound data has 11 songs, BGM 0-10 (0x0100-0x010A); 11 and up are silent. The operator's SOUND TEST
+  lists only 0-5. BGM 6, 7 and 8 are full looping songs (checked 45 s each); 9 and 10 are short.
+- Whole game (autoplay_long.txt, 160,000 frames): story BGM 0; Stage 1 BGM 2; Stage 2 BGM 5; Stage 3 BGM 4;
+  Stage 4 BGM 3; each boss: BGM 6 (approach) then BGM 1 (fight), except Stage 4, whose boss keeps BGM 6; stage
+  clear BGM 9; the final stage starts with a stop and asks for **no music** until BGM 7 at the last boss
+  (about 7 minutes of play in the test); BGM 10 at the end. **BGM 8 is never played.**
+- The stage scripts start music through `func_8003105C` (records { func, &arg } in the stage data, arg =
+  0 stop, 1 BGM 1, 2-5 BGM 2-5, 6 BGM 7, 7 BGM 8, 8 BGM 6). Its 14 uses: per stage a stop and the stage song,
+  BGM 6 and BGM 1 for the bosses (Stage 4: BGM 6 only), and for the final stage just the stop (record at
+  0x800F67A8, arg halfword 0x80183CE2 = 0). Entry 7 (BGM 8) is in the switch but no script uses it, and no
+  other code asks for 0x0108: a finished song with nowhere to play, while the final stage's first part is
+  silent. That fits the report that some stages were meant to have music. (Our emulation is not the cause:
+  the game's own code never asks for music there.)
+- Checked without the autoplay's Start presses (developers' menu, `tools/devmenu.py`): INTERVAL 4 -> the final
+  stage still asks for no music (stop at the results, then nothing through the helicopter and the red boss);
+  ENDING plays BGM 10 over the ending's text and keeps it. In the autoplay run BGM 10 was cut after 7 frames
+  only because Start was being pressed (it skips the ending). So BGM 10 is the ending's music, not unused.
+  The ending's first ~25 s (the sunrise pictures) have no music by design of the same sequence.
+- Song 8 repeats every ~88 s (envelope autocorrelation over 4 minutes), so it would fit a boss fight of any
+  length; its switch entry sets the stage songs' volume (0x0530), not the bosses' (0x057F).
+
+## Music sweep and the owner's report of two unused themes (2026-11-22)
+- The owner read (on a wiki we must not visit) that the game has two unused themes, nicknamed there "Othello"
+  (guessed to be a continue theme; the game has none) and "The Strange Visitor" (guessed for a cut-scene).
+- Sweep: commands 0x010B-0x01FF all silent (2 s each), so there are exactly 11 songs, 0x0100-0x010A.
+  By the code only song 8 is never played. 30-second clips of all 11 (recomp/songs/) were given to the owner
+  to match by ear. Candidates for the wiki's second "unused" song: song 6 (in Stages 1-3 it plays only ~9 s
+  as a boss arrives before song 1 takes over; only Stage 4's boss keeps it), and song 10 (the ending text,
+  skipped by anyone who presses Start).
+
+- The owner identified song 8 as the wiki's "The Strange Visitor" (guessed there for the start of a level) and
+  supplied the soundtrack's "Othello" (Downloads, 21.7 s, 48 kHz, "OST"). Chroma comparison (12 pitch classes
+  every 100 ms, every offset, also transposed; the method gives 0.998 for a clip of our own song 3) finds no
+  match among the 11 songs: all score 0.61-0.70, transposed no better. So "Othello" is not a song the sound
+  driver can play (commands 0x010B-0x01FF are silent). It may be on the soundtrack album only, or left in the
+  sound ROM without an entry in the driver's song list; not looked for yet.
+
+## Unused final-stage music option (tried, then taken out)
+- **Taken out again (2026-11-22), the owner's decision:** nobody can know where the developers meant song 8
+  ("The Strange Visitor") or "Othello" (guessed elsewhere as a continue theme) to go, so both stay out and the
+  game plays exactly what the arcade code asks for. What follows is kept as the record of how it worked
+  (halfword 0x80183CE2 = 7 makes the final stage's opening play song 8), should it ever be wanted.
+- Checked that song 8 is played nowhere: 0x0108 appears once in the code (the switch); the 16 values the
+  switch is given (14 stage-script records, 2 in `func_80087634`) are never written by code; every other call
+  of the play routine (`func_800311C4`) passes a constant (0, 6, 7, 9, 10); the sound test stops at 5; song 8's
+  sound matches no other song (envelope correlation <= 0.28).
+- The final stage's script starts (time 0 of its timeline at 0x800F68F0) with the music record at 0x800F67A8,
+  argument 0 ("stop": sends 0x0083 and counts it in gp + 0x25C0, a counter nothing reads). Setting the argument
+  (halfword 0x80183CE2) to 7 plays song 8 through the same switch (volume 0x530). `hw.cpp`
+  `apply_unused_music` sets it each frame from settings `unused_music` (menu: Audio), 0 while online.
+  `BBUST2_UNUSED_MUSIC=1` turns it on in tests. Checked in the autoplay run: with it on, frame 117491-2
+  sends 0x0530, 0x0108 where the original sends 0x0083; song 7 at the last boss replaces it as before.
+
+## Known gaps wording, and the echo again (2026-11-22)
+- The project page and the guide list the two unused songs as a known gap (names as the owner gave them), with
+  the reason they are left out. "No widescreen yet" is gone: the owner decided widescreen won't be done.
+- The delay ("echo") effect: `BBUST2_LOGFX=1` shows this game uses it like Buriki One (register 7 sends,
+  destination 0xF, on voices 17, 23, 27, 29, 31; register A taps on most voices). As in ReBuriki's notes, how
+  the chip combines those fields is undocumented (MAME: "How does the delay effect work?"), so it stays out
+  rather than be invented.
+
 ## Next
-1. Widescreen (not started).
-2. Real tests by a person: extra mice, a PC light gun, three controllers, online between two PCs.
+1. Real tests by a person: extra mice, a PC light gun, three controllers, online between two PCs.

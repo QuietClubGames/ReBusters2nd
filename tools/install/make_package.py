@@ -382,7 +382,8 @@ The cabinet has three guns. Each has a trigger (fire), a pump (reload) and a bom
 
 The mouse:
   Left button fires, right button reloads, middle button throws a bomb. The side buttons: back inserts a
-  coin, forward presses Start. Point at the screen and shoot.
+  coin, forward presses Start. Point at the screen and shoot. To change which button does what (for a mouse
+  with fewer buttons, say): menu, Controls, Show: Mouse buttons.
   For two or three players on mice: menu, Controls, Mice: One per player. Plug in a mouse for each player;
   each mouse's first click claims the next free gun (player 1, 2, 3). "Choose mice again" starts over.
 
@@ -404,10 +405,13 @@ Xbox-style controllers: the first one connected is player 1, the second player 2
 
 THE MENU
 --------
-Back + Start on a controller, or Tab / Esc on the keyboard. The game pauses while it is open.
+Back + Start on a controller, or Tab / Esc on the keyboard. The game pauses while it is open. The mouse works in it: point at a row to choose it, click to change it (the arrows
+step a value back and forth), click a page's name to go to it, the wheel moves up and down, right click goes
+back.
 
   Display   window / borderless / full screen, window size, monitor, picture shape, enhanced or original
-            graphics, quality, screen filter, frame pacing, graphics card, light-gun border, frame rate
+            graphics, quality, screen filter (sharp, smooth, scanlines, CRT, CRT curved), frame pacing,
+            graphics card, light-gun border, frame rate
   Audio     volume, mute
   Controls  mice (one player, or one per player), mouse speed, controller schemes, keys and buttons,
             sticks, stick speed, dead zone, restore defaults
@@ -469,7 +473,13 @@ Player 3 can't join:
 
 KNOWN GAPS
 ----------
-- The sound chip's echo effect is not reproduced.
+- The sound chip's echo effect isn't reproduced. The game does use it, but nobody has worked out exactly how
+  the chip produces it (MAME doesn't reproduce it either), and inventing one would only be a guess.
+- Two unused songs are left out. Fans have found two pieces of music the arcade game never plays, known as
+  "The Strange Visitor" and "Othello" (the second has been suggested as a continue-screen theme). "The
+  Strange Visitor" is in the game's sound data but nothing in the game ever plays it; "Othello" isn't in the
+  game's sound data at all. Nobody knows where either was meant to go, so the music plays exactly as in the
+  arcade game.
 - Not yet compared frame by frame with the arcade board; reports of anything that looks or sounds wrong
   are welcome.
 - EXPERIMENTAL: PC light guns, several mice at once, three controllers at once and online play have only been

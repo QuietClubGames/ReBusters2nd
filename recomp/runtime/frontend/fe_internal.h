@@ -33,6 +33,17 @@ D3DCompileFn         d3d_compiler(void);
 
 extern float g_blit_dim, g_blit_blur, g_blit_scan;   // backdrop behind the menu, scanline strength
 extern int g_blit_smooth;                            // bilinear instead of sharp pixels
+extern int g_blit_crt;                               // CRT filter: 0 off, 1 flat, 2 curved (fe_d3d11.cpp's shader)
+
+// The curved CRT filter bends the picture like a tube's glass: a point u (0..1 across and down the screen's
+// picture area) shows the picture at crt_warp(u). The shader and the mouse / light-gun position use this same
+// formula, so a gun still hits what it points at.
+static inline void crt_warp(float* x, float* y) {
+    float dx = *x * 2 - 1, dy = *y * 2 - 1;
+    const float ex = dx * (1 + dy * dy * 0.031f), ey = dy * (1 + dx * dx * 0.041f);
+    *x = ex * 0.5f + 0.5f;
+    *y = ey * 0.5f + 0.5f;
+}
 extern int g_aspect_mode;                            // ASPECT_*
 extern int g_gun_border;                             // settings.gun_border
 
@@ -85,6 +96,7 @@ void video_apply_display(int mode, int window_size, int monitor);   // DISPLAY_*
 void video_window_size(int index, int* w, int* h);                 // client size of a window-size choice, for the picture shape in use
 int  video_monitor_count(void);
 const char* video_monitor_name(int index);
+bool video_pop_mouse(int* ev, float* x, float* y);   // next mouse event over the open menu (ui.h UI_MOUSE_*)
 int  video_pop_key(void);              // next queued key press: VK code, | KEY_REPEAT for auto-repeat; 0 if none
 int  video_menu_drawable(void);        // 0: no Direct3D, the menu can't be shown
 void video_set_pacing(int pacing);     // PACING_*

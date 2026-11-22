@@ -21,6 +21,7 @@ void settings_defaults(Settings* s) {
     s->online_port = 7600;
     s->mouse_speed = 100;
     s->stick_speed = 100;
+    s->mouse_fire = 0; s->mouse_reload = 1; s->mouse_bomb = 2; s->mouse_coin = 3; s->mouse_start = 4;
 }
 
 int settings_quality_scale(int q) {
@@ -46,7 +47,7 @@ static const struct { const char* key; size_t ofs; int lo, hi; } k_fields[] = {
     {"widescreen_2d", offsetof(Settings, wide_2d), 0, 1},
     {"enhanced_graphics", offsetof(Settings, enhanced), 0, 1},
     {"quality", offsetof(Settings, quality), 0, 5},
-    {"screen_filter", offsetof(Settings, filter), 0, 2},
+    {"screen_filter", offsetof(Settings, filter), 0, 4},
     {"frame_pacing", offsetof(Settings, pacing), 0, 1},
     {"graphics_card", offsetof(Settings, gpu), 0, 16},
     {"show_fps", offsetof(Settings, show_fps), 0, 1},
@@ -59,6 +60,11 @@ static const struct { const char* key; size_t ofs; int lo, hi; } k_fields[] = {
     {"mouse_speed", offsetof(Settings, mouse_speed), 25, 400},
     {"stick_speed", offsetof(Settings, stick_speed), 25, 300},
     {"gun_border", offsetof(Settings, gun_border), 0, 3},
+    {"mouse_fire", offsetof(Settings, mouse_fire), 0, 5},
+    {"mouse_reload", offsetof(Settings, mouse_reload), 0, 5},
+    {"mouse_bomb", offsetof(Settings, mouse_bomb), 0, 5},
+    {"mouse_coin", offsetof(Settings, mouse_coin), 0, 5},
+    {"mouse_start", offsetof(Settings, mouse_start), 0, 5},
 };
 
 // The one setting that is text: an address for online play. Only the characters an address can have are kept.

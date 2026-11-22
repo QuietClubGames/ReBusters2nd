@@ -76,7 +76,13 @@ void ui_menu_set_page(int page);
 int  ui_menu_visible(void);      // drawn (including the closing animation)
 int  ui_menu_wants_pause(void);  // the game should stay paused
 void ui_key(int key, int device);
+// The mouse over the menu, in the menu's own coordinates (1080 units tall, as ui_draw): moving it over a row
+// chooses that row; a click picks a page, changes a value or does an action; right click goes back; the wheel
+// moves up and down the list.
+enum { UI_MOUSE_MOVE, UI_MOUSE_LEFT, UI_MOUSE_RIGHT, UI_MOUSE_WHEEL_UP, UI_MOUSE_WHEEL_DOWN };
+void ui_mouse(int event, float x, float y);
 void ui_toast(const char* msg);
+void ui_toast_for(const char* msg, float seconds);   // a notice that stays longer (the start-up hint)
 // A line of text being typed in the menu (the address on the Online page). While ui_text_editing(), the
 // platform sends characters here instead of menu keys: printable ASCII, 8 = backspace, 13 = accept, 27 = cancel.
 int  ui_text_editing(void);

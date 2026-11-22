@@ -9,6 +9,9 @@
 // of cycles, and the sound chip's 44.1 kHz output is derived from the V53's own cycle count,
 // so chip register writes happen at the right sample.
 #include "hw.h"
+#include "video.h"
+extern "C" unsigned fe_fastforward_to(void);   // fe_window.cpp: demos fast-forward, silent
+extern "C" unsigned g_ff_clears_seen;          // stage-clear tunes so far (for the demo fast-forward)
 #include "l7a1045.h"
 #include "audio_out.h"
 #include "audiocpu/v53a.h"
@@ -253,12 +256,25 @@ extern "C" void sound_run(void) {
 // Once per frame: hand the generated audio to the output.
 extern "C" void sound_frame(void) {
     if (!g_enabled) return;
+    {   // Tests (env BBUST2_SND_INJECT="F:LATCH;..."): give the board that command (hex) on frame F, as the game would.
+        static const char* spec = getenv("BBUST2_SND_INJECT");
+        for (const char* p = spec; p && *p;) {
+            unsigned f = 0, latch = 0;
+            if (sscanf(p, "%u:%x", &f, &latch) == 2 && f == hw_frame_number()) sound_inject_command(latch);
+            const char* c = strchr(p, ';');
+            if (!c) break;
+            p = c + 1;
+        }
+    }
     sound_run();
     if (g_log && hw_frame_number() % 30 == 0)
         fprintf(stderr, "[snd %u] status: V53 %04X:%04X, key-ons %llu, DMA words %llu, dsp dma %d, latches main %04X %04X sound %04X %04X\n",
                 hw_frame_number(), g_cpu.cs(), g_cpu.ip(), (unsigned long long)g_keyons, (unsigned long long)g_dma_words,
                 (int)g_dsp.dma_running(), main_latch[0], main_latch[1], sound_latch[0], sound_latch[1]);
-    if (!g_out.empty()) audio_out_push(g_out.data(), (int)(g_out.size() / 2));
+
+    static const bool has_window = !g_video_cfg.headless;
+    if (!g_out.empty() && !(has_window && hw_frame_number() < fe_fastforward_to()))   // (silent while fast-forwarding)
+        audio_out_push(g_out.data(), (int)(g_out.size() / 2));
     g_out.clear();
     if (g_prof.on && hw_frame_number() % 600 == 0) {
         const double f = 600.0;
@@ -317,6 +333,10 @@ extern "C" void sound_main_write(uint32_t pa, uint32_t v, uint32_t mask) {
         g_replay_latch[0] = main_latch[0]; g_replay_latch[1] = main_latch[1];
     } else if (pa == 0x68000008) {
         if ((mask & 0xffff0000u) && ((v >> 16) & 1)) {
+            // Diagnostics (env BBUST2_SNDCMDS=file): every command the game gives the board, "frame latch".
+            static FILE* cmdlog = [] { const char* e = getenv("BBUST2_SNDCMDS"); return e ? fopen(e, "w") : (FILE*)nullptr; }();
+            if (cmdlog) { fprintf(cmdlog, "%u %04X%04X\n", hw_frame_number(), main_latch[0], main_latch[1]); fflush(cmdlog); }
+            if (main_latch[0] == 0x0109) g_ff_clears_seen++;          // (demos: fe_window.cpp's fast-forward)
             if (g_running) g_cpu.set_input_line(v53::V53A::LINE_IRQ5, true);
             if (netplay_active()) netplay_sound_command((uint32_t)main_latch[0] << 16 | main_latch[1]);
         }
@@ -351,6 +371,9 @@ extern "C" void sound_report(void) {
         extern uint64_t g_l7a_send_samples[8];
         fprintf(stderr, "[sound] samples sent to the individual outputs 0-7 (gun speakers: 2, 7, 6):");
         for (int o = 0; o < 8; o++) fprintf(stderr, " %llu", (unsigned long long)g_l7a_send_samples[o]);
+        extern uint64_t g_l7a_keyons[32];
+        fprintf(stderr, "\n[sound] key-ons per voice 0-31:");
+        for (int v = 0; v < 32; v++) fprintf(stderr, " %llu", (unsigned long long)g_l7a_keyons[v]);
         fprintf(stderr, "\n");
     }
     audio_out_close();

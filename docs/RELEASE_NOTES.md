@@ -1,5 +1,24 @@
 # ReBusters 2nd release notes
 
+## 0.1.1
+
+- **The mouse works in the pause menu:** point at a row to choose it, click to change it (the ‹ › arrows step
+  a value back and forth), click a page's name to go to it; the wheel moves up and down the list and right
+  click goes back. Whatever the pointer is over lights up softly, so it's clear what a click will do.
+- **The project page says up front how to open the menu:** Tab or Esc, or Back + Start on a controller.
+- **Choose your mouse buttons:** menu, Controls, Show: **Mouse buttons**. Fire, reload, bomb, insert coin and
+  Start can each be any mouse button (or none), for mice with fewer buttons or a different preference.
+- **CRT screen filter:** Display, Screen filter: **CRT** or **CRT (curved)**: the arcade monitor's soft
+  scanlines, its red-green-blue phosphor stripes and a little glow; the curved one bends the picture like the
+  tube's glass (mouse and light-gun aim follow the bend).
+- The click that closes the menu no longer also fires the gun.
+- Known gaps now explain the two unused songs fans have found ("The Strange Visitor" and "Othello") and why
+  they are left out: nobody knows where either was meant to go.
+- In full screen the pointer now shows while the menu is open.
+
+Same install as before: download `ReBusters2nd-Setup.zip`, run `Setup.exe` and install into the same folder.
+Your settings, controls and save memory are kept.
+
 ## 0.1.0 (first test release)
 
 <p align="center"><img src="https://raw.githubusercontent.com/QuietClubGames/ReBusters2nd/main/docs/images/stage1.png" alt="Stage 1 with three players" width="720"></p>
@@ -49,7 +68,7 @@ player just presses their Start.
 - Not yet compared frame by frame with the arcade board.
 - Online play is for two players and connects directly: over the internet the host needs UDP port 7600
   forwarded on their router, or both players use a virtual-LAN tool. No lobby or matchmaking.
-- The sound chip's echo effect is not reproduced. No widescreen yet.
+- The sound chip's echo effect is not reproduced.
 - Setup is not code-signed. Windows only.
 
 If something goes wrong, please open an issue and attach `bbust2.log` from the install folder (the run before

@@ -675,6 +675,8 @@ void hw_boot(recomp_context* ctx) {
     fprintf(stderr, "[boot] entry point %08X\n", hw_cart_read32(0x5C));
 }
 
+extern "C" unsigned fe_fastforward_to(void);   // fe_window.cpp (demos)
+
 void hw_events(uint8_t* rdram, recomp_context* ctx) {
     // Vblank start/end.
     if (g_ticks >= g_next_vblank) {
@@ -682,7 +684,10 @@ void hw_events(uint8_t* rdram, recomp_context* ctx) {
         g_vblank_end = g_ticks + g_cfg.ticks_per_frame / 12;
         g_in_vblank = true;
         g_frame++;
-        if (!savestate_skip_video()) { PerfTimer t(g_perf_video); video_frame(); }   // draw + present the frame the game just built
+        // (demos fast-forwarding, fe_window.cpp: only one frame in 30 is drawn)
+        static const bool windowed = !g_video_cfg.headless;
+        const bool ff_skip = windowed && g_frame < fe_fastforward_to() && g_frame % 30 != 0;
+        if (!savestate_skip_video() && !ff_skip) { PerfTimer t(g_perf_video); video_frame(); }   // draw + present the frame the game just built
         // Online play: exchange controls with the other player; may put the machine back to an earlier
         // frame (a rollback), after which the frames up to this one play again without being drawn.
         netplay_frame(ctx, __builtin_return_address(0), g_in_irq);

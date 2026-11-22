@@ -125,6 +125,21 @@ static int get_view(void) { return g_ctl_view; }
 static void set_view(int v) { g_ctl_view = v; }
 static int view_play(void) { return g_ctl_view == 0; }
 static int view_rest(void) { return g_ctl_view == 1; }
+static int view_mouse(void) { return g_ctl_view == 2; }
+// what each mouse button does (every mouse; settings mouse_fire ... mouse_start, fe_mice.cpp)
+ACCESS(mouse_fire, mouse_fire)
+ACCESS(mouse_reload, mouse_reload)
+ACCESS(mouse_bomb, mouse_bomb)
+ACCESS(mouse_coin, mouse_coin)
+ACCESS(mouse_start, mouse_start)
+static const char* const k_mouse_btn[] = {"Left button", "Right button", "Middle button", "Back side button",
+                                          "Forward side button", "None"};
+static void act_mouse_defaults(void) {
+    g_settings.mouse_fire = 0; g_settings.mouse_reload = 1; g_settings.mouse_bomb = 2;
+    g_settings.mouse_coin = 3; g_settings.mouse_start = 4;
+    H->settings_changed();
+    ui_toast("Mouse buttons back to left fire, right reload, middle bomb");
+}
 
 
 // Online play. While an online game runs, everything that changes how the game itself behaves is the host's
@@ -195,14 +210,14 @@ static const char* const k_wide2d[] = {"Arcade 4:3", "Widened"};
 static const char* const k_graphics[] = {"Enhanced", "Original arcade"};
 static const char* const k_quality[] = {"Auto (keeps 60 fps)", "Performance  2\xC3\x97", "Balanced  3\xC3\x97",
                                         "High  4\xC3\x97", "Ultra  6\xC3\x97", "Extreme  8\xC3\x97"};
-static const char* const k_filter[] = {"Sharp", "Smooth", "Scanlines"};
+static const char* const k_filter[] = {"Sharp", "Smooth", "Scanlines", "CRT", "CRT (curved)"};
 static const char* const k_gun_border[] = {"Off", "Thin", "Medium", "Thick"};
 static const char* const k_pacing[] = {"Arcade speed  59.43 Hz", "Display vsync"};
 static const char* const k_player[] = {"Player 1", "Player 2", "Player 3"};
 static const char* const k_mice[] = {"One player", "One per player"};
 static const char* const k_role[] = {"The arcade stick", "Off"};
 static const char* const k_scheme[] = {"Standard", "Face buttons", "Custom"};
-static const char* const k_view[] = {"Stick and buttons", "Cabinet, sticks, starting over"};
+static const char* const k_view[] = {"Stick and buttons", "Cabinet, sticks, starting over", "Mouse buttons"};
 static const char* const k_offon[] = {"Off", "On"};
 static const char* const k_difficulty[] = {"Easy", "Normal", "Hard", "Hardest"};
 static const char* const k_violence[] = {"Green blood, no gore", "Green blood", "Red blood, no gore", "Red blood"};
@@ -261,7 +276,7 @@ static const Item k_display[] = {
     CHOICE("Picture shape", "The arcade monitor was 4:3: keep that shape, stretch it to fill the screen, or keep it at a whole-number scale.", get_aspect, set_aspect, k_aspect, nullptr),
     CHOICE("Graphics", "Enhanced redraws the 3D on your graphics card at high resolution. F9 switches while playing.", get_graphics, set_graphics, k_graphics, nullptr),
     CHOICE("Quality", "Auto picks the sharpest setting your PC can hold at full speed and steps down if it ever can't.", get_quality, set_quality, k_quality, enhanced_on),
-    CHOICE("Screen filter", "Sharp pixels, smooth scaling, or arcade-monitor scanlines.", get_filter, set_filter, k_filter, nullptr),
+    CHOICE("Screen filter", "Sharp, smooth, simple scanlines, or the look of an arcade monitor: CRT (flat) or CRT (curved, like the tube's glass).", get_filter, set_filter, k_filter, nullptr),
     CHOICE("Frame pacing", "Arcade speed is the board's own rate. Vsync is smoother on 60 Hz screens but 1% fast.", get_pacing, set_pacing, k_pacing, nullptr),
     DCHOICE("Graphics card", "For PCs with more than one. Takes effect after Restart game (System).", get_gpu, set_gpu, count_gpus, name_gpu, nullptr),
     CHOICE("Light-gun border", "A white frame round the picture, which PC light guns such as Sinden need to find the screen.", get_gun_border, set_gun_border, k_gun_border, nullptr),
@@ -273,21 +288,21 @@ static const Item k_audio[] = {
 };
 static const Item k_controls[] = {
     CHOICE("Mice", "One player: the pointer is player 1's gun. One per player: each mouse's first click takes the next gun.", get_mice, set_mice, k_mice, nullptr),
-    INFO("Guns with a mouse", "Left fires, right reloads, middle throws a bomb. Side buttons: back = coin, forward = Start.", info_mice),
+    INFO("Guns with a mouse", "By default left fires, right reloads, middle throws a bomb; side buttons coin and Start. Change them: Show, Mouse buttons.", info_mice),
     SLIDER_EN("Mouse speed", "How far the sight moves per mouse movement. Light guns and tablets point directly.", get_mouse_speed, set_mouse_speed, 25, 400, 25, mice_each),
     ACTION("Choose mice again", "Forget which mouse is whose; each one's next click takes the next free gun again.", act_reassign_mice, mice_each),
     INFO("Controllers", "Xbox controllers: the first one connected is player 1, the second player 2, the third player 3.", info_controllers),
     CHOICE("Player", "Whose keys and buttons to change. Each row shows the keyboard key, then the controller buttons.", get_player, set_player, k_player, nullptr),
     CHOICE("Control scheme", "Ready-made controller layouts. Change any control and this becomes Custom, which is kept for you.", get_scheme, set_scheme, k_scheme, nullptr),
-    CHOICE("Show", "The controls come in two groups. Choose a control and press Enter to change its key and buttons.", get_view, set_view, k_view, nullptr),
+    CHOICE("Show", "The controls come in three groups: the gun, the cabinet and sticks, and what each mouse button does.", get_view, set_view, k_view, nullptr),
     // aiming and the gun's three controls (the mouse is always player 1's gun: left fire, right pump, middle bomb)
     BINDV("Aim up", "Moves the gun sight up (keys, d-pad or stick). The mouse aims player 1 directly.", 0, view_play),
     BINDV("Aim down", "Moves the gun sight down.", 1, view_play),
     BINDV("Aim left", "Moves the gun sight left.", 2, view_play),
     BINDV("Aim right", "Moves the gun sight right.", 3, view_play),
-    BINDV("Trigger", "Fires. Also the mouse's left button for player 1.", 4, view_play),
-    BINDV("Pump", "Reloads, like pulling the gun's pump. Also the mouse's right button for player 1.", 5, view_play),
-    BINDV("Bomb", "Throws a bomb. Also the mouse's middle button for player 1.", 6, view_play),
+    BINDV("Trigger", "Fires. (The mouse's buttons are set in Show: Mouse buttons.)", 4, view_play),
+    BINDV("Pump", "Reloads, like pulling the gun's pump.", 5, view_play),
+    BINDV("Bomb", "Throws a bomb.", 6, view_play),
     // the cabinet's buttons, the sticks
     BINDV("Start", "The cabinet's Start button.", 8, view_rest),
     BINDV("Insert coin", "Puts a coin in.", 9, view_rest),
@@ -296,6 +311,13 @@ static const Item k_controls[] = {
     SLIDERV("Stick speed", "How fast a stick moves the sight. The further you push, the faster it goes; held right over, it speeds up more.", get_stick_speed, set_stick_speed, 25, 300, 25, view_rest),
     SLIDERV("Stick dead zone", "How far a stick must move before it counts.", get_deadzone, set_deadzone, 10, 90, 5, view_rest),
     ACTIONV("Restore defaults", "All three players back to the Standard scheme and the original keys: arrows, Z X C, 1 5 (player 2: R F D G, A S Q, 2 6; player 3: I K J L, U O P, 3 7).", act_reset_binds, view_rest),
+    // what each mouse button does (every mouse, every player)
+    CHOICEV("Mouse: fire", "The mouse button that fires, on every mouse (and the one whose first click claims a gun).", get_mouse_fire, set_mouse_fire, k_mouse_btn, view_mouse),
+    CHOICEV("Mouse: reload", "The mouse button that reloads (the gun's pump).", get_mouse_reload, set_mouse_reload, k_mouse_btn, view_mouse),
+    CHOICEV("Mouse: bomb", "The mouse button that throws a bomb.", get_mouse_bomb, set_mouse_bomb, k_mouse_btn, view_mouse),
+    CHOICEV("Mouse: insert coin", "The mouse button that puts a coin in.", get_mouse_coin, set_mouse_coin, k_mouse_btn, view_mouse),
+    CHOICEV("Mouse: Start", "The mouse button that presses Start.", get_mouse_start, set_mouse_start, k_mouse_btn, view_mouse),
+    ACTIONV("Mouse defaults", "Left fires, right reloads, middle throws a bomb, back side button coin, forward side button Start.", act_mouse_defaults, view_mouse),
 };
 // The Game page: the arcade operator's settings (Test menu > GAME OPTIONS and SYSTEM OPTIONS > COIN/CREDIT
 // SETTING), kept in the arcade's save memory, then the board's region.
@@ -362,7 +384,33 @@ static float g_flash;                     // value-change pulse
 static float g_time;                      // seconds, for gentle pulsing
 static float g_panel_h;                   // animated panel height
 
-struct Toast { char text[96]; float age; };
+struct Toast { char text[96]; float age, life; };
+
+// ---- the mouse (ui_mouse): where the menu drew its clickable parts on the last frame
+enum { HIT_TAB = 1, HIT_TAB_STEP, HIT_ROW, HIT_LEFT, HIT_RIGHT, HIT_SLIDER };
+struct Hit { float x, y, w, h; int kind, index; };
+static Hit g_hits[96];
+static int g_nhits;
+static float g_mx = -1, g_my = -1;        // the pointer, while it is over the menu (-1: not in use)
+static void add_hit(float x, float y, float w, float h, int kind, int index) {
+    if (g_nhits < (int)(sizeof g_hits / sizeof g_hits[0])) g_hits[g_nhits++] = {x, y, w, h, kind, index};
+}
+static const Hit* hit_at(float x, float y) {
+    for (int i = g_nhits - 1; i >= 0; i--) {       // the last drawn wins (an arrow over its row)
+        const Hit& h = g_hits[i];
+        if (x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) return &h;
+    }
+    return nullptr;
+}
+static int hovered(int kind, int index) {
+    if (g_mx < 0) return 0;
+    const Hit* h = hit_at(g_mx, g_my);
+    return h && h->kind == kind && h->index == index;
+}
+// a soft glow behind what the pointer is on, so it is clear what a click will do
+static void hover_glow(float x, float y, float w, float h, float r, float a) {
+    uip_rect(x, y, w, h, r, fade(0xFFFFFF16u, a), fade(0xFFFFFF0Cu, a), 1, fade(0xFFFFFF22u, a), 0);
+}
 static Toast g_toasts[4];
 
 static const Item* g_cap_item;            // the control whose key and buttons are being changed (the editing box)
@@ -415,6 +463,7 @@ void ui_notice(const char* text) { snprintf(g_notice, sizeof g_notice, "%s", tex
 void ui_menu_toggle(int device) {
     g_device = device;
     g_open = !g_open;
+    g_mx = g_my = -1;
     g_quit_armed = 0;
     g_edit = nullptr;
     if (g_open) { select_valid(1); uip_art_next(); }
@@ -427,11 +476,13 @@ int ui_menu_visible(void) { return g_open || g_t > 0.001f; }
 int ui_menu_wants_pause(void) { return g_open || g_t > 0.001f; }
 float ui_backdrop(void) { return ease_out(g_t); }
 
-void ui_toast(const char* msg) {
+void ui_toast_for(const char* msg, float seconds) {
     for (int i = 3; i > 0; i--) g_toasts[i] = g_toasts[i - 1];
     snprintf(g_toasts[0].text, sizeof g_toasts[0].text, "%s", msg);
     g_toasts[0].age = 0;
+    g_toasts[0].life = seconds;
 }
+void ui_toast(const char* msg) { ui_toast_for(msg, 3.0f); }
 
 static void change(const Item* it, int dir) {
     if (!it->get || !it->set) return;
@@ -474,6 +525,47 @@ void ui_key(int key, int device) {
     }
     // an action may have disabled the row it was on (e.g. "Restart now to apply")
     if (g_open && !item_enabled(&k_sections[g_sect].items[g_row[g_sect]])) select_valid(1);
+}
+
+void ui_mouse(int event, float x, float y) {
+    if (!g_open || g_dlg || g_t < 0.5f) return;
+    if (H->capturing() >= 0) return;               // the box for changing a control listens to keys and buttons
+    if (g_edit) {                                  // typing an address: right click cancels, the rest waits
+        if (event == UI_MOUSE_RIGHT) g_edit = nullptr;
+        return;
+    }
+    g_device = UI_DEV_KEYBOARD;                    // the hints show keys, not controller buttons
+    g_mx = x; g_my = y;
+    switch (event) {
+    case UI_MOUSE_RIGHT: ui_key(UI_BACK, UI_DEV_KEYBOARD); return;
+    case UI_MOUSE_WHEEL_UP: ui_key(UI_UP, UI_DEV_KEYBOARD); return;
+    case UI_MOUSE_WHEEL_DOWN: ui_key(UI_DOWN, UI_DEV_KEYBOARD); return;
+    }
+    const Hit* h = hit_at(x, y);
+    if (!h) return;
+    const Section* s = &k_sections[g_sect];
+    // pointing at a row (or its arrows or slider) chooses it, as the arrow keys would
+    if (h->kind >= HIT_ROW && h->index >= 0 && h->index < s->n && item_enabled(&s->items[h->index]) && g_row[g_sect] != h->index) {
+        g_row[g_sect] = h->index;
+        g_quit_armed = 0;
+    }
+    if (event != UI_MOUSE_LEFT) return;
+    switch (h->kind) {
+    case HIT_TAB: if (g_sect != h->index) { g_sect = h->index; g_quit_armed = 0; select_valid(1); } break;
+    case HIT_TAB_STEP: ui_key(h->index < 0 ? UI_PREV_TAB : UI_NEXT_TAB, UI_DEV_KEYBOARD); break;
+    case HIT_ROW: if (item_enabled(&s->items[h->index])) ui_key(UI_OK, UI_DEV_KEYBOARD); break;
+    case HIT_LEFT: ui_key(UI_LEFT, UI_DEV_KEYBOARD); break;
+    case HIT_RIGHT: ui_key(UI_RIGHT, UI_DEV_KEYBOARD); break;
+    case HIT_SLIDER: {                              // the value where the slider was clicked
+        const Item* it = &s->items[h->index];
+        float k = (x - (h->x + 12)) / (h->w - 24);
+        k = k < 0 ? 0 : k > 1 ? 1 : k;
+        int v = it->lo + (int)lroundf(k * (float)(it->hi - it->lo) / (float)it->step) * it->step;
+        if (v > it->hi) v = it->hi;
+        if (v != it->get()) { it->set(v); g_flash = 1; }
+        break;
+    }
+    }
 }
 
 void ui_update(float dt) {
@@ -542,6 +634,7 @@ static float hint(float x, float cy, const char* glyph_pad, const char* glyph_ke
 // ---------------------------------------------------------------- the menu
 static void draw_menu(float vw, float vh) {
     float e = ease_out(g_t), a = e;
+    g_nhits = 0;
     const Section* s = &k_sections[g_sect];
     const float W = 1140, HMAX = 940, row_h = 48, gap = 4;
     float target_h = 210 + 11.0f * (row_h + gap) + 150;      // one height for every page
@@ -583,17 +676,29 @@ static void draw_menu(float vw, float vh) {
     // section tabs
     float ty = py + 132, tx = px + 58;
     float tab_x[NSECT], tab_w[NSECT];
+    if (g_device != UI_DEV_PAD) {
+        const float lw = key_glyph_w("Q");
+        add_hit(tx - 6, ty, lw + 12, 36, HIT_TAB_STEP, -1);
+        if (hovered(HIT_TAB_STEP, -1)) hover_glow(tx - 6, ty, lw + 12, 36, 8, a);
+    }
     float lead = g_device == UI_DEV_PAD ? button_glyph(tx, ty + 18, "LB", a, 0) : key_glyph(tx, ty + 18, "Q", a);
     tx += lead + 26;
     for (int i = 0; i < NSECT; i++) {
         tab_w[i] = uip_text_w(UI_FONT_HEAD, k_sections[i].name);
         tab_x[i] = tx;
-        uint32_t c = i == g_sect ? COL_TEXT : COL_TEXT_DIM;
+        add_hit(tx - 14, ty - 4, tab_w[i] + 28, 52, HIT_TAB, i);
+        if (i != g_sect && hovered(HIT_TAB, i)) hover_glow(tx - 14, ty - 2, tab_w[i] + 28, 40, 10, a);
+        uint32_t c = i == g_sect || hovered(HIT_TAB, i) ? COL_TEXT : COL_TEXT_DIM;
         uip_text(tx, vcenter(ty, 36, UI_FONT_HEAD), UI_FONT_HEAD, fade(c, a), k_sections[i].name);
         tx += tab_w[i] + 44;
     }
     if (g_device == UI_DEV_PAD) button_glyph(tx - 18, ty + 18, "RB", a, 0);
-    else key_glyph(tx - 18, ty + 18, "E", a);
+    else {
+        const float ew = key_glyph_w("E");
+        add_hit(tx - 24, ty, ew + 12, 36, HIT_TAB_STEP, 1);
+        if (hovered(HIT_TAB_STEP, 1)) hover_glow(tx - 24, ty, ew + 12, 36, 8, a);
+        key_glyph(tx - 18, ty + 18, "E", a);
+    }
     if (g_tab_w == 0) { g_tab_x = tab_x[g_sect]; g_tab_w = tab_w[g_sect]; }
     uip_rect(g_tab_x, ty + 42, g_tab_w, 3, 1.5f, fade(COL_GOLD, a), fade(COL_GOLD, a), 0, 0, 0);
     uip_rect(px + 40, py + 190, W - 80, 1, 0, fade(COL_LINE, a), fade(COL_LINE, a), 0, 0, 0);
@@ -634,6 +739,9 @@ static void draw_menu(float vw, float vh) {
         // while the panel is still growing, rows below its edge fade in
         float ra = (rows_bottom - y) / row_h;
         if (ra <= 0) continue;
+        add_hit(px + 34, y, W - 68, row_h + gap, HIT_ROW, r);
+        // the pointer on a row that can't be chosen (greyed out, or information): a faint glow all the same
+        if (r != g_row[g_sect] && hovered(HIT_ROW, r)) hover_glow(px + 34, y, W - 68, row_h, 12, a * 0.6f);
         float a_save = a;
         a = a_save * (ra > 1 ? 1 : ra);
         int sel = r == g_row[g_sect], en = it->type == IT_INFO || !it->enabled || it->enabled();
@@ -649,7 +757,11 @@ static void draw_menu(float vw, float vh) {
             uint32_t vc = !en ? COL_TEXT_OFF : sel ? mix(COL_TEXT, COL_GOLD, g_flash * 0.8f) : COL_TEXT_DIM;
             uint32_t ac = !en ? COL_TEXT_OFF : sel ? COL_GOLD : 0x6A7080FFu;
             float vw2 = uip_text_w(UI_FONT_VALUE, v);
-            if (sel && en) {           // arrows only on the focused row
+            if (sel && en) {           // arrows only on the focused row (each a click target)
+                add_hit(rx - 30, y, 46, row_h, HIT_RIGHT, r);
+                add_hit(rx - 48 - vw2 - 30, y, 46, row_h, HIT_LEFT, r);
+                if (hovered(HIT_RIGHT, r)) hover_glow(rx - 28, cy - 18, 40, 36, 9, a);
+                if (hovered(HIT_LEFT, r)) hover_glow(rx - 48 - vw2 - 28, cy - 18, 40, 36, 9, a);
                 text_r(rx, vcenter(y, row_h, UI_FONT_HEAD) - 2, UI_FONT_HEAD, fade(ac, a), "\xE2\x80\xBA");
                 uip_text(rx - 30 - vw2, vcenter(y, row_h, UI_FONT_VALUE), UI_FONT_VALUE, fade(vc, a), v);
                 text_r(rx - 48 - vw2, vcenter(y, row_h, UI_FONT_HEAD) - 2, UI_FONT_HEAD, fade(ac, a), "\xE2\x80\xB9");
@@ -671,6 +783,8 @@ static void draw_menu(float vw, float vh) {
             char buf[16];
             snprintf(buf, sizeof buf, "%d%%", it->get());
             text_r(rx - tw - 22, vcenter(y, row_h, UI_FONT_VALUE), UI_FONT_VALUE, fade(sel ? COL_TEXT : COL_TEXT_DIM, a), buf);
+            if (en) add_hit(rx - tw - 12, y, tw + 24, row_h, HIT_SLIDER, r);
+            if (hovered(HIT_SLIDER, r)) hover_glow(rx - tw - 14, cy - 18, tw + 28, 36, 18, a);
             uip_rect(rx - tw, cy - 3, tw, 6, 3, fade(0xFFFFFF1Eu, a), fade(0xFFFFFF1Eu, a), 0, 0, 0);
             uip_rect(rx - tw, cy - 3, tw * k, 6, 3, fade(COL_GOLD, a), fade(COL_GOLD, a), 0, 0, 0);
             float kx = rx - tw + tw * k;
@@ -743,7 +857,10 @@ static void draw_menu(float vw, float vh) {
     hx += hint(hx, hy, "A", "Enter", "Select", a);
     hx += hint(hx, hy, "B", "Esc", "Back", a);
     if (g_device == UI_DEV_PAD) hint(hx, hy, "MENU", "Tab", "Resume", a);
-    else hint(hx, hy, "VIEW", "\xE2\x86\x90\xE2\x86\x92", "Change", a);
+    else {
+        hx += hint(hx, hy, "VIEW", "\xE2\x86\x90\xE2\x86\x92", "Change", a);
+        uip_text(hx, vcenter(hy - 16, 32, UI_FONT_SMALL), UI_FONT_SMALL, fade(COL_TEXT_OFF, a), "Mouse: click to choose, right click to go back");
+    }
 
     g_sel_y = approach(g_sel_y, target_y, 1.0f / 60, 22);
     g_tab_x = approach(g_tab_x, tab_x[g_sect], 1.0f / 60, 20);
@@ -835,8 +952,8 @@ static void draw_toasts(float vw, float vh) {
     (void)vw;
     float y = vh - 92;
     for (auto& t : g_toasts) {
-        if (!t.text[0] || t.age > 3.0f) continue;
-        float in = ease_out(t.age / 0.25f), out = t.age > 2.5f ? 1 - (t.age - 2.5f) / 0.5f : 1;
+        if (!t.text[0] || t.age > t.life) continue;
+        float in = ease_out(t.age / 0.25f), out = t.age > t.life - 0.5f ? 1 - (t.age - (t.life - 0.5f)) / 0.5f : 1;
         float a = in * out;
         float w = uip_text_w(UI_FONT_SMALL, t.text) + 64, h = 46, x = 40 - (1 - in) * 30;
         uip_rect(x, y, w, h, 23, fade(0x1B1D27EEu, a), fade(0x12131AEEu, a), 1, fade(0xFFFFFF1Cu, a), 0);

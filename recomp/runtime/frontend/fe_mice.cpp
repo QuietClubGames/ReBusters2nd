@@ -8,8 +8,9 @@
 // guns and pen tablets) points where it points. While players own mice the Windows pointer is kept inside the
 // window so that clicks don't land on other programs.
 //
-// Buttons: left fire, right pump, middle bomb (swapped with Windows' left-handed setting), the side buttons
-// back = insert coin and forward = Start.
+// Buttons: as set in the menu (Controls > Show: Mouse buttons; settings mouse_fire ... mouse_start). By default
+// left fire, right pump, middle bomb (left and right swapped with Windows' left-handed setting), the side
+// buttons back = insert coin and forward = Start.
 #include "fe_internal.h"
 #include "frontend.h"
 #include "settings.h"
@@ -36,6 +37,7 @@ Dev g_dev[MAX_DEV];
 int g_ndev = 0;
 bool g_registered = false;
 bool g_clipped = false;
+bool g_wait_release = false;   // after the menu: buttons still held from clicking in it don't count
 float g_last_x = -9, g_last_y = -9;
 
 Dev* dev_for(HANDLE h) {
@@ -61,12 +63,15 @@ uint8_t swap_lr(uint8_t b) {
     return (uint8_t)((b & ~3u) | ((b & 1) << 1) | ((b & 2) >> 1));
 }
 
+// The physical button a setting names (0 left ... 4 forward), as a bit of Dev::down; 0 for "none".
+uint8_t btn_mask(int setting) { return setting >= 0 && setting < 5 ? (uint8_t)(1u << setting) : 0; }
+
 void fill(FeGun& g, uint8_t b) {
-    g.btn[0] = (b & 1) != 0;
-    g.btn[1] = (b & 2) != 0;
-    g.btn[2] = (b & 4) != 0;
-    g.coin = (b & 8) != 0;
-    g.start = (b & 16) != 0;
+    g.btn[0] = (b & btn_mask(g_settings.mouse_fire)) != 0;
+    g.btn[1] = (b & btn_mask(g_settings.mouse_reload)) != 0;
+    g.btn[2] = (b & btn_mask(g_settings.mouse_bomb)) != 0;
+    g.coin = (b & btn_mask(g_settings.mouse_coin)) != 0;
+    g.start = (b & btn_mask(g_settings.mouse_start)) != 0;
 }
 
 } // namespace
@@ -153,6 +158,7 @@ void fe_read_guns(FeGun g[3]) {
     if (!fe_window_active()) return;
     test_mice();
     const bool blocked = menu_host_input_blocked() || !video_focused();
+    if (menu_host_input_blocked()) g_wait_release = true;
     if (blocked) {
         for (int i = 0; i < g_ndev; i++) { g_dev[i].pressed = 0; g_dev[i].dx = g_dev[i].dy = 0; g_dev[i].abs_new = false; }
         release_clip();
@@ -171,6 +177,7 @@ void fe_read_guns(FeGun g[3]) {
         if (GetAsyncKeyState(VK_MBUTTON) & 0x8000) b |= 4;
         if (GetAsyncKeyState(VK_XBUTTON1) & 0x8000) b |= 8;
         if (GetAsyncKeyState(VK_XBUTTON2) & 0x8000) b |= 16;
+        if (g_wait_release) { if (b) b = 0; else g_wait_release = false; }
         FeGun& G = g[0];
         G.active = true;
         G.has_pos = x != g_last_x || y != g_last_y || (b & 7);
@@ -191,14 +198,19 @@ void fe_read_guns(FeGun g[3]) {
     int pw = 0, ph = 0;
     video_picture_size(&pw, &ph);
     const float speed = (float)g_settings.mouse_speed / 100.0f;
+    if (g_wait_release) {
+        bool any = false;
+        for (int i = 0; i < g_ndev; i++) { any |= g_dev[i].down != 0; g_dev[i].pressed = 0; }
+        if (!any) g_wait_release = false;
+    }
     for (int i = 0; i < g_ndev; i++) {
         Dev& d = g_dev[i];
-        const uint8_t b = swap_lr((uint8_t)(d.down | d.pressed));
+        const uint8_t b = g_wait_release ? 0 : swap_lr((uint8_t)(d.down | d.pressed));
         d.pressed = 0;
         const long dx = d.dx, dy = d.dy;
         d.dx = d.dy = 0;
         if (d.player < 0) {
-            if (b & 1) {                               // first click: the next free player
+            if (b & (btn_mask(g_settings.mouse_fire) ? btn_mask(g_settings.mouse_fire) : 1)) {   // first fire click: the next free player
                 for (int p = 0; p < 3; p++)
                     if (!mice_owned_by(p)) {
                         d.player = p;

@@ -195,6 +195,26 @@ void video_set_pacing(int pacing) {
 static int g_keyq[32];
 static int g_keyq_n;
 static void push_key(int vk) { if (g_keyq_n < 32) g_keyq[g_keyq_n++] = vk; }
+
+// The mouse over the pause menu: events in the menu's coordinates (ui.h), handed over with the keys.
+struct MouseEv { int ev; float x, y; };
+static MouseEv g_mouseq[32];
+static int g_mouseq_n;
+static void push_mouse(int ev, LPARAM l) {
+    if (!menu_host_input_blocked() || g_mouseq_n >= 32) return;      // only while the menu is open
+    RECT cr;
+    GetClientRect(g_wnd, &cr);
+    if (cr.bottom <= 0) return;
+    const float k = 1080.0f / (float)cr.bottom;     // the menu is laid out 1080 units tall (ui_d3d_render)
+    POINT pt = {(short)LOWORD(l), (short)HIWORD(l)};
+    g_mouseq[g_mouseq_n++] = {ev, (float)pt.x * k, (float)pt.y * k};
+}
+bool video_pop_mouse(int* ev, float* x, float* y) {
+    if (!g_mouseq_n) return false;
+    *ev = g_mouseq[0].ev; *x = g_mouseq[0].x; *y = g_mouseq[0].y;
+    memmove(g_mouseq, g_mouseq + 1, sizeof(MouseEv) * (size_t)(--g_mouseq_n));
+    return true;
+}
 int video_pop_key(void) {
     if (!g_keyq_n) return 0;
     int vk = g_keyq[0];
@@ -215,6 +235,7 @@ bool video_screen_to_picture(int sx, int sy, float* x, float* y) {
     if (pw <= 0 || ph <= 0) return false;
     *x = ((float)(pt.x - px) + 0.5f) / (float)pw;
     *y = ((float)(pt.y - py) + 0.5f) / (float)ph;
+    if (g_blit_crt == 2) crt_warp(x, y);         // the curved CRT filter: where that point's picture comes from
     return true;
 }
 
@@ -250,6 +271,7 @@ bool video_cursor_on_picture(float* x, float* y) {
     if (pw <= 0 || ph <= 0) return false;
     *x = ((float)(pt.x - px) + 0.5f) / (float)pw;
     *y = ((float)(pt.y - py) + 0.5f) / (float)ph;
+    if (g_blit_crt == 2) crt_warp(x, y);
     return true;
 }
 
@@ -266,6 +288,19 @@ static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_ENTERSIZEMOVE: g_in_sizemove = true; break;
     case WM_EXITSIZEMOVE: g_in_sizemove = false; break;
     case WM_KEYDOWN: push_key((int)w | ((l & (1 << 30)) ? KEY_REPEAT : 0)); return 0;
+    case WM_MOUSEMOVE: push_mouse(UI_MOUSE_MOVE, l); break;
+    case WM_LBUTTONDOWN: push_mouse(UI_MOUSE_LEFT, l); break;
+    case WM_RBUTTONDOWN: push_mouse(UI_MOUSE_RIGHT, l); break;
+    case WM_MOUSEWHEEL: {
+        // (the wheel reports a screen position; one notch = 120)
+        POINT pt = {(short)LOWORD(l), (short)HIWORD(l)};
+        ScreenToClient(h, &pt);
+        static int acc;
+        acc += GET_WHEEL_DELTA_WPARAM(w);
+        for (; acc >= 120; acc -= 120) push_mouse(UI_MOUSE_WHEEL_UP, MAKELPARAM(pt.x, pt.y));
+        for (; acc <= -120; acc += 120) push_mouse(UI_MOUSE_WHEEL_DOWN, MAKELPARAM(pt.x, pt.y));
+        return 0;
+    }
     case WM_SYSKEYDOWN:
         if (w == VK_RETURN && (l & (1 << 29))) {            // Alt+Enter
             if (!(l & (1 << 30))) push_key(VK_F11);         // ignore key repeat
@@ -277,8 +312,9 @@ static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (w == VK_RETURN) return 0;                        // no "ding" for Alt+Enter
         break;
     case WM_SETCURSOR:
-        // Hide the pointer over the game (the game draws its own gun sight), unless the menu is open.
-        if (LOWORD(l) == HTCLIENT && (g_fullscreen || !menu_host_input_blocked())) { SetCursor(nullptr); return TRUE; }
+        // Hide the pointer over the game (the game draws its own gun sight), unless the menu is open: the mouse
+        // works the menu, in a window or full screen.
+        if (LOWORD(l) == HTCLIENT && !menu_host_input_blocked()) { SetCursor(nullptr); return TRUE; }
         break;
     }
     return DefWindowProcA(h, m, w, l);
@@ -387,8 +423,27 @@ static void timer_pace() {
     }
 }
 
+// Demos: run as fast as possible, silent, then at the normal speed with sound (to show a late part of the game
+// with an input script). env BBUST2_FASTFORWARD_TO=frame: up to that frame; BBUST2_FF_CLEARS=n: until the game
+// has played its stage-clear tune n times (sound.cpp counts them), e.g. 4 = the end of Stage 4.
+extern "C" unsigned g_ff_clears_seen;
+unsigned g_ff_clears_seen;
+extern "C" unsigned fe_fastforward_to(void) {
+    static const unsigned ff = getenv("BBUST2_FASTFORWARD_TO") ? (unsigned)atoi(getenv("BBUST2_FASTFORWARD_TO")) : 0;
+    static const unsigned clears = getenv("BBUST2_FF_CLEARS") ? (unsigned)atoi(getenv("BBUST2_FF_CLEARS")) : 0;
+    if (clears && g_ff_clears_seen < clears) return 0xFFFFFFFFu;
+    return ff;
+}
+
 static void wait_frame() {
     if (!g_opt.throttle) return;
+    {
+        static int state;                         // 0 not started, 1 fast-forwarding, 2 done
+        const bool ff = hw_frame_number() < fe_fastforward_to();
+        if (ff && state == 0) { state = 1; if (g_use_d3d) d3d_set_sync(0); }
+        if (ff) return;
+        if (state == 1) { state = 2; video_set_pacing(g_pacing); fe_log("demo: reached frame %u, normal speed", hw_frame_number()); }
+    }
     static LARGE_INTEGER last;
     LARGE_INTEGER now;
     if (g_use_d3d && d3d_vsync()) {

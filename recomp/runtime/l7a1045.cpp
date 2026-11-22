@@ -124,11 +124,18 @@ static constexpr OutMix k_out_mix[8] = {
     {0, 0}, {0, 0}, {230, 90}, {0, 0}, {0, 0}, {0, 0}, {90, 230}, {170, 170},
 };
 uint64_t g_l7a_send_samples[8];         // diagnostics: samples sent to each individual output
+uint64_t g_l7a_keyons[32];              // diagnostics: key-ons per voice (which voices the music uses)
 
 void L7A1045::generate(int32_t* out, int count) {
     for (int j = 0; j < count * 2; j++) out[j] = 0;
+    // Diagnostics (env BBUST2_VOICE_MASK=hex): only those voices are heard (the others still run), to listen
+    // to the music without the effects or the other way round.
+    static const uint32_t heard = [] { const char* e = getenv("BBUST2_VOICE_MASK"); return e ? (uint32_t)strtoul(e, nullptr, 16) : 0xFFFFFFFFu; }();
     for (int i = 0; i < NUM_VOICES; i++) {
         if (!(m_key & (1u << i))) continue;
+        int32_t* const real_out = out;
+        static int32_t sink[4096 * 2];
+        if (!(heard & (1u << i))) out = sink;           // (count is at most a few hundred samples)
         Voice* vptr = &m_voice[i];
         const uint32_t start = vptr->start, end = vptr->end, step = vptr->step;
         uint32_t pos = vptr->pos, frac = vptr->frac;
@@ -184,6 +191,7 @@ void L7A1045::generate(int32_t* out, int count) {
         }
         vptr->pos = pos;
         vptr->frac = frac;
+        out = real_out;
     }
 }
 
@@ -316,6 +324,7 @@ void L7A1045::control_w(uint16_t data) {
         vptr->frac = 0; vptr->pos = 0; vptr->history_count = 0; vptr->flt_pos = 0;
         vptr->l = vptr->b = 0; vptr->env_pos = 0;
         m_key |= 1u << m_cur_channel;
+        g_l7a_keyons[m_cur_channel & 31]++;
         recalc_loop_start(vptr);
     }
     // DMA start/stop: the owner (sound.cpp) checks dma_running() and raises DRQ every 8 samples.

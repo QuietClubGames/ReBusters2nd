@@ -7,7 +7,7 @@
 enum { DISPLAY_WINDOW, DISPLAY_BORDERLESS, DISPLAY_EXCLUSIVE };
 enum { ASPECT_ARCADE, ASPECT_STRETCH, ASPECT_INTEGER, ASPECT_WIDE };
 enum { QUALITY_AUTO, QUALITY_PERFORMANCE, QUALITY_BALANCED, QUALITY_HIGH, QUALITY_ULTRA, QUALITY_EXTREME };
-enum { FILTER_SHARP, FILTER_SMOOTH, FILTER_SCANLINES };
+enum { FILTER_SHARP, FILTER_SMOOTH, FILTER_SCANLINES, FILTER_CRT, FILTER_CRT_CURVED };
 enum { PACING_ARCADE, PACING_VSYNC };
 enum { REGION_JAPAN, REGION_USA, REGION_WORLD, REGION_KOREA, REGION_COUNT };
 
@@ -32,6 +32,9 @@ struct Settings {
     int mice;             // 0 = one player (the Windows pointer is player 1's gun), 1 = one mouse per player
     int mouse_speed;      // one-per-player mice: percent of a window pixel per mouse count (25-400)
     int stick_speed;      // controller sticks: percent of the normal aiming speed (25-300)
+    // What each mouse button does, for every mouse: 0 left, 1 right, 2 middle, 3 back (side), 4 forward (side),
+    // 5 none. (Left and right as Windows reports them, so its left-handed setting still swaps them.)
+    int mouse_fire, mouse_reload, mouse_bomb, mouse_coin, mouse_start;
     int gun_border;       // white frame round the picture for PC light guns (Sinden): 0 off, 1 thin, 2 medium, 3 thick
     char online_address[64];   // online play: the address last typed for Join (letters, digits, . : -)
 };

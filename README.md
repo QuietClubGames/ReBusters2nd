@@ -24,6 +24,10 @@ An unofficial PC version of SNK and ADK's 1998 Hyper Neo Geo 64 light-gun shoote
 > Geo 64 system ROMs). Setup builds the game from them on your PC. The download contains only ReBusters 2nd's
 > own code and the open-source tools it uses.
 
+> [!TIP]
+> **The pause menu:** press **Tab** or **Esc** (on a controller, **Back + Start**). Inside the menu the mouse
+> works too: point at something to choose it, click to change it.
+
 > [!WARNING]
 > **This is an early test release.** In automated tests the game plays from power on to the ending with three
 > players. **PC light guns, several mice at once, three controllers at once and online play are
@@ -58,7 +62,7 @@ An unofficial PC version of SNK and ADK's 1998 Hyper Neo Geo 64 light-gun shoote
 | **PC light guns** | Sinden, GUN4IR and the like point straight at the screen, with a white-border option for Sinden. *(Experimental.)* |
 | **Controllers** | Xbox-style controllers for all three players. The stick aims faster the further you push it, two ready-made layouts, full remapping. |
 | **Sharper 3D** | The 3D is redrawn on your graphics card at your screen's resolution. Or keep the original picture (F9 switches). |
-| **Your screen, your way** | Window, borderless or exclusive full screen; 4:3, stretched or pixel-perfect scaling; sharp, smooth or scanline filter. |
+| **Your screen, your way** | Window, borderless or exclusive full screen; 4:3, stretched or pixel-perfect scaling; sharp, smooth, scanlines, or the look of an arcade monitor (**CRT**, flat or curved). |
 | **Arcade settings in a menu** | Free play, a two- or three-gun cabinet, difficulty, blood and gore, language, demo sound, coin prices. |
 | **Online co-op (experimental)** | Two players over the internet or a home network, with rollback. See [Playing online](#playing-online-experimental). |
 | **Native** | Not an emulator: the arcade code is recompiled into a Windows program. |
@@ -134,6 +138,10 @@ The other players join at any time by pressing their own Start (after a coin, un
 | Bomb | Middle button |
 | Insert coin / Start | Back / forward side buttons |
 
+These are the defaults. To change them, for a mouse with fewer buttons or if you'd rather fire with the right
+button: menu, **Controls → Show: Mouse buttons**. Each of fire, reload, bomb, insert coin and Start can be any
+mouse button, or none. **Mouse defaults** puts them back.
+
 **One mouse** (the default): the Windows pointer is player 1's gun, wherever it is over the picture.
 
 **One mouse per player** (menu, Controls page, **Mice**): plug in a mouse for each player. Each mouse's first
@@ -199,19 +207,21 @@ coins needed.
 Press **Tab** or **Esc** on the keyboard, or **Back + Start** on a controller. The game pauses while the menu
 is open. Its backdrop is the game's title screen, made from your ROMs.
 
-| | Controller | Keyboard |
-|---|---|---|
-| Move | D-pad or stick | Arrow keys |
-| Choose | A | Enter |
-| Back | B | Esc |
-| Switch pages | LB / RB | Q / E |
-| Close | Start | Tab |
+| | Mouse | Controller | Keyboard |
+|---|---|---|---|
+| Move | Point at a row (or the wheel) | D-pad or stick | Arrow keys |
+| Choose / change | Click (‹ › step a value back and forth) | A | Enter |
+| Back | Right click | B | Esc |
+| Switch pages | Click the page's name | LB / RB | Q / E |
+| Close | Right click | Start | Tab |
+
+Whatever the pointer is over lights up softly, so you can see what a click will do.
 
 <br clear="right">
 
 | Page | What's there |
 |---|---|
-| **Display** | Window / borderless / exclusive full screen, window size, monitor, picture shape (4:3, stretch, whole-number), enhanced or original graphics, quality, screen filter, frame pacing, graphics card, light-gun border, frame-rate counter |
+| **Display** | Window / borderless / exclusive full screen, window size, monitor, picture shape (4:3, stretch, whole-number), enhanced or original graphics, quality, screen filter (sharp, smooth, scanlines, CRT, CRT curved), frame pacing, graphics card, light-gun border, frame-rate counter |
 | **Audio** | Volume, mute |
 | **Controls** | Mice (one player, or one per player), mouse speed, controller schemes, keys and buttons for each player, sticks, stick speed, dead zone, restore defaults |
 | **Game** | The arcade's settings (below), and the BIOS region |
@@ -349,8 +359,13 @@ help.
   welcome.
 - PC light guns, several mice, three controllers and online play are experimental (see the top).
 - Online play is for two players and connects directly (no lobby).
-- The sound chip's echo effect is not reproduced.
-- No widescreen yet.
+- The sound chip's echo effect isn't reproduced. The game does use it, but nobody has worked out exactly how
+  the chip produces it (MAME doesn't reproduce it either), and inventing one would only be a guess.
+- **Two unused songs are left out.** Fans have found two pieces of music the arcade game never plays, known as
+  "The Strange Visitor" and "Othello" (the second has been suggested as a continue-screen theme). "The Strange
+  Visitor" is in the game's sound data but nothing in the game ever plays it; "Othello" isn't in the game's
+  sound data at all. Nobody knows where either was meant to go, so ReBusters 2nd plays the music exactly as
+  the arcade game does rather than guess.
 - Setup is not code-signed. Windows only.
 
 ## For developers
