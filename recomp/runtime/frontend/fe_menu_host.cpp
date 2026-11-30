@@ -39,6 +39,7 @@ static void apply(int save) {
     if (g_settings.pacing != g_applied_pacing) { video_set_pacing(g_settings.pacing); g_applied_pacing = g_settings.pacing; }
     g_aspect_mode = g_settings.aspect;
     g_gun_border = g_settings.gun_border;
+    if (!getenv("BBUST2_GUNSPK")) { static const int gain[3] = {0, 64, 256}; g_gun_speaker_gain = gain[g_settings.gun_speaker % 3]; }
     g_blit_smooth = g_settings.filter == FILTER_SMOOTH;
     g_blit_scan = g_settings.filter == FILTER_SCANLINES ? 1.0f : 0.0f;
     g_blit_crt = g_settings.filter == FILTER_CRT ? 1 : g_settings.filter == FILTER_CRT_CURVED ? 2 : 0;
@@ -176,6 +177,7 @@ static const UiHost k_host = {
 };
 
 void menu_host_init(void) {
+    g_reset_hook = host_restart;      // leaving the operator menu powers the board on again (hw_power_on_reset)
     ui_init(&k_host);
     apply(0);
 }

@@ -349,5 +349,77 @@ A static recompilation of Beast Busters: Second Nightmare (SNK / ADK, 1998, Hype
   the chip combines those fields is undocumented (MAME: "How does the delay effect work?"), so it stays out
   rather than be invented.
 
+## Leaving the operator menu (2026-11-28)
+- Asked after ReSho 64's fix (there EXIT jumps to the BIOS start 0xBFC00000 and the recomp stopped with
+  "indirect call to BFC00000"). This game never jumps there. Tested headless (Test at frame 1500, BOMB x7 to
+  EXIT, TRIGGER at 1980): the screen went black for a frame and the operator menu started again, cursor at the
+  top, and stayed there. No error, but no way back to the game short of quitting.
+- Why: pressing Test sets the byte gp + 0x2610 to 1 (`func_80022BD4`, from input word 0x801843E6 bit 0x8000);
+  only the power-on set-up `func_8002224C` clears it. The main task list ("* MAIN *", `func_800130A0`) runs
+  `func_80079B68` every frame: if the byte is 1 it starts the menu (`func_800793A0` with 0x80079B00). The menu
+  replaces the main tasks while open; EXIT brings them back, the byte is still 1, and the menu starts again.
+  So EXIT only leaves through a power-on reset of the board. (The BIOS services EXIT calls on the way, 9FC09300,
+  9FC08148 video reset and 9FC08270, are ordinary set-up, not a reset; `BBUST2_LOGJUMPS=frame` in stubs.cpp
+  printed the function-pointer calls that showed it.)
+- Fix: `func_80079B68` is written by hand (kernel.cpp, `ignored` in bbust2.toml). The first time it sees the
+  byte set it starts the menu as before; when it sees it again (the menu was left, more than 30 frames later)
+  it calls `hw_power_on_reset`: with a window `g_reset_hook` = `host_restart` (settings and save memory
+  written, a fresh copy started, as System > Restart game); headless "[reset] ..." and exit 0 (the save memory
+  is written by the usual exit handler). Leaving a sub-page (e.g. GAME OPTIONS > EXIT) only goes back to the
+  main page, as before, and settings changed in the menu are saved (difficulty 0x2027 1 -> 2 checked).
+- Its stack use and its two time steps (function entry, the branch target at 0x80079B8C) copy the recompiled
+  function's: without them a clean boot left a slightly different word in dead stack (interrupts landed one
+  step later: time is counted per function entry and branch target). With them: clean boot 3000 frames
+  A946DC8D0893D232 before and after the change; 8000 frames of autoplay F6DE8383EAE0219B before and after; and
+  booting the save memory written at the reset gives the clean-boot A946DC8D0893D232.
+- Window test (2026-11-28, owner's go-ahead): the same presses as an input script in a window. At EXIT the log
+  shows "[reset] ..." and "[frontend] restarting"; the first copy closed and a new one started at once, and
+  six seconds later was on the power-on PARENTAL ADVISORY screen (stopped there by hand, since the restarted
+  copy keeps the same command line and would replay the script). The save memory was written at the restart;
+  only bookkeeping and date stamps changed (the window uses the PC's clock), none of the operator settings.
+
+## The gun sound (2026-11-29, investigating)
+- Report: "the gun sound is incorrect". Compared with the owner's six videos of a real board (YouTube rips, opus).
+- CORRECTION, found later the same day: 0x25CA90 / 0x25DAD2 / 0x25EB08 below are NOT the player's gun. They
+  play just the same with the trigger never pressed (the stage's own gunfire). The player's gun, found by
+  comparing a run holding the trigger with one that never presses it:
+  - the bang, main speakers, centred, no echo send (register 7 = 0x000F6061): 0x061431, 0x05E645 or 0x05D95D,
+    step 0x555;
+  - a looping, loud, broadband buzz (0x21AA4F, end 0x21C470, loop 0x1A30, step 0x661) that plays only into
+    the gun's own speaker (send 0x04 at 0x7D = OUT2 = gun 1), started on the press (sound command 0x20AE) and
+    stopped on the release (0x28AE).
+  We mix the gun speakers into the PC's pair (k_out_mix), so that buzz is heard at about the bang's level.
+  Measured in the autoplay's firing: the gun-speaker part alone is RMS about 2,200 against about 6,000 for the
+  whole mix, steady for as long as the trigger is held. A recording of the cabinet's main sound wouldn't have it.
+  `BBUST2_GUNSPK=0..256` (new) scales the gun speakers in the mix for tests; clips with it at 256, 64 and 0 are
+  in `work\gun_compare`.
+- Fix (owner chose it, 2026-11-30): menu Audio, **Gun speaker**: Off / Quiet / Full (settings.ini
+  `gun_speaker` 0-2, default 1 = Quiet). `g_gun_speaker_gain` in l7a1045.cpp scales every send to OUT2/6/7
+  (0, 64, 256 of 256), set by `apply()` in fe_menu_host.cpp; headless runs use Quiet; `BBUST2_GUNSPK` still
+  overrides. Not Off by default, because the reload click and the continue countdown use the same speakers.
+  Checked: window runs with `--set gun_speaker=0` and `=2` differ by the full buzz (RMS about 2,200), the Audio
+  page shows the row; the level doesn't touch the game (fingerprints equal at 0 and 256); clean boot
+  A946DC8D0893D232 and autoplay F6DE8383EAE0219B (the 2026-11-28 commands, `--no-sound`) unchanged.
+- The trigger (owner asked if it was "sensitive"): the game fires by itself while the trigger is held. Its
+  sound command comes 3 frames after the press; the first bang 5-6 frames after it, then one every 6 frames
+  (10 a second). Measured with taps: held 1 frame, no bang (only the buzz, started and stopped); 2-6 frames,
+  one bang; 15 frames, three; 30, five or six. The arcade videos' shots are 95 ms apart, the same rate. A
+  mouse click passes straight through (no pulse or minimum like the coin's), so a normal click is one shot.
+- (The analysis of the stage's gunfire, kept for the record.) `BBUST2_LOGKEY=frame`, new, l7a1045.cpp: each
+  voice started with its settings; `BBUST2_LOGREGS=from,to`: every register write, voice select and register
+  read. Each of those shots keys one voice on
+  ROM sample 0x25CA90 or 0x25DAD2 (alternating, each about 0xA60 bytes of a bright noise burst), step 0x924
+  (25.2 kHz), panned as it goes; every other shot adds 0x25EB08 (longer, same step). End is 0xFFFFF0 on
+  every sound effect: the sound program reads the position back (register 0) every update, about four per
+  frame, and silences the voice itself (target 0, fast rate) once it passes the sample's real end. It runs its
+  own volume envelope (hold 0x2E80 for about 6 frames, then a decay of x0.64 per update) and writes filter
+  0x3FFF -> 0x7FF0 each update. All of this matches MAME's model of the chip; no wrong read or write found.
+- Every effect, the shot included, is sent at level 0xFC to the delay ("echo") unit (register 7 = 0x6F..),
+  which is not emulated (see "Known gaps wording, and the echo again").
+- Measured (shots averaged, music under them subtracted): ours is a few dB duller above 4 kHz than the videos.
+  Two candidates, neither documented: the chip's filter scale (0x7FF0 is the largest value the game ever writes,
+  which MAME treats as a 7.3 kHz low-pass, and 0x3FFF, about 3.5 kHz, is in force for the shot's first frame),
+  and the missing echo. Not changed yet: A/B clips for the owner in `work\gun_compare`.
+
 ## Next
 1. Real tests by a person: extra mice, a PC light gun, three controllers, online between two PCs.

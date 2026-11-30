@@ -24,6 +24,7 @@ ignored = [
     "func_8000EF90",  # cache operation on one line
     "func_8000F090",  # cache mode + invalidate a data cache range
     "func_8000F190",  # fatal-exception path (reads Cause/EPC)
+    "func_80079B68",  # the "test menu" watcher task: leaving the operator menu restarts the board (kernel.cpp)
     "func_9FC08100",  # BIOS: write a TLB entry
     "func_9FC09300",  # BIOS: cache mode + 4 TLB entries + framebuffer control bytes
     "func_9FC09B04",  # BIOS: set cache mode (Config)

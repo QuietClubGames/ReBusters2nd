@@ -82,6 +82,7 @@ ACCESS(fps, show_fps)
 ACCESS(gun_border, gun_border)
 ACCESS(volume, volume)
 ACCESS(mute, mute)
+ACCESS(gun_speaker, gun_speaker)
 static int get_graphics(void) { return g_settings.enhanced ? 0 : 1; }
 static void set_graphics(int v) { g_settings.enhanced = v == 0; H->settings_changed(); }
 static int enhanced_on(void) { return g_settings.enhanced; }
@@ -212,6 +213,7 @@ static const char* const k_quality[] = {"Auto (keeps 60 fps)", "Performance  2\x
                                         "High  4\xC3\x97", "Ultra  6\xC3\x97", "Extreme  8\xC3\x97"};
 static const char* const k_filter[] = {"Sharp", "Smooth", "Scanlines", "CRT", "CRT (curved)"};
 static const char* const k_gun_border[] = {"Off", "Thin", "Medium", "Thick"};
+static const char* const k_gun_speaker[] = {"Off", "Quiet", "Full"};
 static const char* const k_pacing[] = {"Arcade speed  59.43 Hz", "Display vsync"};
 static const char* const k_player[] = {"Player 1", "Player 2", "Player 3"};
 static const char* const k_mice[] = {"One player", "One per player"};
@@ -284,6 +286,7 @@ static const Item k_display[] = {
 };
 static const Item k_audio[] = {
     SLIDER("Volume", "Music, voices and effects (the arcade board mixes them together).", get_volume, set_volume, 0, 100, 5),
+    CHOICE("Gun speaker", "Sounds the cabinet played from a small speaker inside each gun: a buzz while firing, the reload click, the continue countdown.", get_gun_speaker, set_gun_speaker, k_gun_speaker, nullptr),
     TOGGLE("Mute", "Silence all sound.", get_mute, set_mute),
 };
 static const Item k_controls[] = {

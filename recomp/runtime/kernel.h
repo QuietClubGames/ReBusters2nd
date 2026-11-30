@@ -19,6 +19,8 @@ void func_8000EE90(uint8_t* rdram, recomp_context* ctx); // invalidate the data 
 void func_8000EF90(uint8_t* rdram, recomp_context* ctx); // cache operation on one line
 void func_8000F090(uint8_t* rdram, recomp_context* ctx); // cache mode + invalidate a data cache range
 void func_8000F190(uint8_t* rdram, recomp_context* ctx); // fatal-exception path
+void func_80079B68(uint8_t* rdram, recomp_context* ctx); // "test menu" watcher task (EXIT = power-on reset)
+void func_800793A0(uint8_t* rdram, recomp_context* ctx); // (recompiled) switch the main task, used by the above
 void func_8000F890(uint8_t* rdram, recomp_context* ctx); // interrupt dispatcher (recompiled; called by hw.cpp)
 
 // BIOS service routines

@@ -121,3 +121,31 @@ void func_9FC09B04(uint8_t* rdram, recomp_context* ctx) { (void)rdram; (void)ctx
 void func_9FC09B24(uint8_t* rdram, recomp_context* ctx) { (void)rdram; (void)ctx; }
 
 } // extern "C"
+
+// 80079B68: the "test menu" task in the game's main task list ("* MAIN *", set up by func_800130A0), run every
+// frame of ordinary play. If the Test button has been pressed (gp + 0x2610 = 1, set by func_80022BD4 and
+// cleared only by the power-on set-up func_8002224C) it starts the operator menu (func_800793A0 with the menu's
+// set-up 0x80079B00). The menu replaces the main tasks while it is open; choosing EXIT brings them back, and as
+// the flag is still set this task would start the menu straight away again: only a power-on clears it, so EXIT
+// means "power the board on again". The first time the flag is seen the menu opens as before; when it is seen
+// again (the menu was left) the board is restarted (hw_power_on_reset). NOTES.md "Leaving the operator menu".
+// Its stack use (a 0x18-byte frame, ra stored at +0x10) and its two time steps (entry, branch target) are kept as
+// the recompiled function's, so the machine runs exactly as before (the clean-boot fingerprint is unchanged).
+void func_80079B68(uint8_t* rdram, recomp_context* ctx) {
+    hw_on_function_entry(rdram, ctx, "func_80079B68");   // time advances as in the recompiled code: the entry...
+    const uint8_t flag = MEM_BU(0x2610, ctx->r28);
+    ctx->r29 -= 0x18;
+    MEM_W(0x10, ctx->r29) = (int32_t)ctx->r31;
+    ctx->r3 = flag;
+    ctx->r2 = 1;
+    if (flag == 1) {
+        static uint32_t opened;       // frame the menu was started on
+        if (opened && hw_frame_number() > opened + 30) hw_power_on_reset("the operator menu was left (EXIT)");
+        if (!opened) opened = hw_frame_number();
+        ctx->r4 = 0x80079B00;
+        func_800793A0(rdram, ctx);
+    }
+    hw_on_label(rdram, ctx);                             // ...and the branch target at 0x80079B8C
+    ctx->r31 = (gpr)(int32_t)MEM_W(0x10, ctx->r29);
+    ctx->r29 += 0x18;
+}

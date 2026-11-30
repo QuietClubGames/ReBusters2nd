@@ -1,6 +1,7 @@
 // Support routines the recompiled code calls (declared in recomp.h).
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include "hw.h"
 
 struct FuncTableEntry { uint32_t vram; recomp_func_t* func; };
@@ -43,7 +44,16 @@ recomp_func_t* get_function(int32_t vram) {
     const FuncTableEntry* end = g_func_table + g_func_table_size;
     const FuncTableEntry* it = std::lower_bound(g_func_table, end, v,
         [](const FuncTableEntry& e, uint32_t x) { return e.vram < x; });
-    if (it != end && it->vram == v) return it->func;
+    if (it != end && it->vram == v) {
+        // Diagnostics (env BBUST2_LOGJUMPS=from_frame): print each function-pointer call target once per frame.
+        static const unsigned from = getenv("BBUST2_LOGJUMPS") ? (unsigned)atoi(getenv("BBUST2_LOGJUMPS")) : 0;
+        if (from && hw_frame_number() >= from) {
+            static uint32_t last_v, last_f;
+            if (v != last_v || hw_frame_number() != last_f) fprintf(stderr, "[jump %u] %08X\n", hw_frame_number(), v);
+            last_v = v; last_f = hw_frame_number();
+        }
+        return it->func;
+    }
     hw_fatal("indirect call to %08X, which isn't a known function start", v);
 }
 

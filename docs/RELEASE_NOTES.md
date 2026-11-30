@@ -1,5 +1,14 @@
 # ReBusters 2nd release notes
 
+## Next version
+
+- **The gun sounds right:** the real cabinet has a small speaker inside each gun, which plays a loud buzz
+  for as long as the trigger is held. It was mixed into your speakers at full volume, almost drowning the
+  bang. It is now quiet by default: menu, Audio, **Gun speaker**: Off, Quiet or Full. The reload click and
+  the continue countdown come from the same speaker, so Quiet keeps them.
+- Leaving the arcade's operator menu (EXIT) restarts the game, as the real board does, instead of opening
+  the menu again.
+
 ## 0.1.1
 
 - **The mouse works in the pause menu:** point at a row to choose it, click to change it (the ‹ › arrows step

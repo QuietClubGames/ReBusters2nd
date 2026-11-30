@@ -26,6 +26,7 @@ struct Settings {
     int show_fps;
     int volume;           // 0-100
     int mute;
+    int gun_speaker;      // the speakers inside the guns, in the PC mix: 0 off, 1 quiet (default), 2 full
     int region;           // REGION_*: which BIOS the board boots with (the game's language); applies after restart
     int online_delay;     // online play: frames between pressing a button and the game seeing it (the host's is used)
     int online_port;      // online play: the UDP port a hosted game listens on

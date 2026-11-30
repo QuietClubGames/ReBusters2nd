@@ -575,6 +575,14 @@ static void hw_debug_frame() {
 }
 
 void (*g_fatal_hook)(const char* message) = nullptr;
+void (*g_reset_hook)(void) = nullptr;
+
+void hw_power_on_reset(const char* why) {
+    fprintf(stderr, "[reset] %s: the board is powered on again\n", why);
+    fflush(stderr);
+    if (g_reset_hook) g_reset_hook();
+    exit(0);
+}
 
 static std::atomic<bool> g_fatal_claimed{false};
 bool hw_fatal_claim(void) { return !g_fatal_claimed.exchange(true); }

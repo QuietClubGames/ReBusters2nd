@@ -222,7 +222,7 @@ Whatever the pointer is over lights up softly, so you can see what a click will 
 | Page | What's there |
 |---|---|
 | **Display** | Window / borderless / exclusive full screen, window size, monitor, picture shape (4:3, stretch, whole-number), enhanced or original graphics, quality, screen filter (sharp, smooth, scanlines, CRT, CRT curved), frame pacing, graphics card, light-gun border, frame-rate counter |
-| **Audio** | Volume, mute |
+| **Audio** | Volume, gun speaker (off, quiet, full: the sounds the cabinet played from a small speaker inside each gun, such as the buzz while firing and the reload click), mute |
 | **Controls** | Mice (one player, or one per player), mouse speed, controller schemes, keys and buttons for each player, sticks, stick speed, dead zone, restore defaults |
 | **Game** | The arcade's settings (below), and the BIOS region |
 | **Online** | Experimental. Host a game, join one by address, input delay, this PC's address, leave |

@@ -46,6 +46,7 @@ static inline void crt_warp(float* x, float* y) {
 }
 extern int g_aspect_mode;                            // ASPECT_*
 extern int g_gun_border;                             // settings.gun_border
+extern int g_gun_speaker_gain;                       // l7a1045.cpp: the gun speakers in the PC mix, of 256 (settings.gun_speaker)
 
 // The light-gun border's width in a ch-tall client area (0 when off). Sinden's software looks for a white frame
 // round the picture to work out where the screen is; its makers suggest a few percent of the screen's height.

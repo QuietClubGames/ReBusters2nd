@@ -37,6 +37,11 @@ void hw_game_option_set(int option, int value);   // saved (nvram) and applied t
 // Called with the message just before hw_fatal exits (main.cpp shows it in a message box when the
 // game runs without a console, as the installed game does).
 extern void (*g_fatal_hook)(const char* message);
+// The game wants the board powered on again (leaving the operator menu: kernel.cpp, func_80079B68). With a
+// window the front end restarts the program as System > Restart game does (fe_menu_host.cpp); headless the run
+// ends (exit 0, the save memory is written as at any exit).
+extern void (*g_reset_hook)(void);
+[[noreturn]] void hw_power_on_reset(const char* why);
 // Claims the one fatal-error report. false = another thread is already reporting one (and will exit): the
 // caller should just wait. Stops a second message appearing while the first is still on screen.
 bool hw_fatal_claim(void);

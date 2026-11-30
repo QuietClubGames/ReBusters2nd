@@ -16,6 +16,7 @@ void settings_defaults(Settings* s) {
     s->enhanced = 1;
     s->wide_2d = 1;
     s->volume = 100;
+    s->gun_speaker = 1;            // quiet: see l7a1045.cpp, k_out_mix
     s->region = REGION_USA;        // English by default; Japanese stays selectable
     s->online_delay = 2;
     s->online_port = 7600;
@@ -53,6 +54,7 @@ static const struct { const char* key; size_t ofs; int lo, hi; } k_fields[] = {
     {"show_fps", offsetof(Settings, show_fps), 0, 1},
     {"volume", offsetof(Settings, volume), 0, 100},
     {"mute", offsetof(Settings, mute), 0, 1},
+    {"gun_speaker", offsetof(Settings, gun_speaker), 0, 2},
     {"region", offsetof(Settings, region), 0, REGION_COUNT - 1},
     {"online_delay", offsetof(Settings, online_delay), 0, 6},
     {"online_port", offsetof(Settings, online_port), 1024, 65535},

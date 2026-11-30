@@ -9,6 +9,8 @@
 #include <cstdio>
 #include <cstdlib>
 
+extern "C" uint32_t hw_frame_number(void);
+
 namespace {
 
 constexpr int L6028_Start = 0, L6028_End = 1, L6028_Loop_Start = 2, L6028_Volume_Env = 3,
@@ -123,6 +125,11 @@ struct OutMix { int16_t l, r; };       // gain out of 256 into the stereo pair
 static constexpr OutMix k_out_mix[8] = {
     {0, 0}, {0, 0}, {230, 90}, {0, 0}, {0, 0}, {0, 0}, {90, 230}, {170, 170},
 };
+// How loud the gun speakers are in the PC mix, out of 256: menu Audio, Gun speaker (settings.gun_speaker: Off 0,
+// Quiet 64, Full 256; set by fe_menu_host.cpp). On the cabinet they are small speakers in the gun handles, heard
+// only close up: they play a loud looping buzz for as long as the trigger is held (sample 0x21AA4F), which at
+// full level is about as loud as the whole main mix, so the default is Quiet. Env BBUST2_GUNSPK=0..256 overrides.
+int g_gun_speaker_gain = getenv("BBUST2_GUNSPK") ? atoi(getenv("BBUST2_GUNSPK")) : 64;
 uint64_t g_l7a_send_samples[8];         // diagnostics: samples sent to each individual output
 uint64_t g_l7a_keyons[32];              // diagnostics: key-ons per voice (which voices the music uses)
 
@@ -182,7 +189,7 @@ void L7A1045::generate(int32_t* out, int count) {
                 const int dest = vptr->send_dest & 0xf;
                 if (dest < 8) {
                     const int o = k_channel_remap[dest];
-                    const int64_t send = (fout * (int64_t)(uint64_t(vptr->send_level) * uint64_t(vptr->env_volume))) >> 24;
+                    const int64_t send = ((fout * (int64_t)(uint64_t(vptr->send_level) * uint64_t(vptr->env_volume))) >> 24) * g_gun_speaker_gain >> 8;
                     out[j * 2 + 0] += (int32_t)((send * k_out_mix[o].l) >> 8);
                     out[j * 2 + 1] += (int32_t)((send * k_out_mix[o].r) >> 8);
                     if (send) g_l7a_send_samples[o]++;
@@ -196,6 +203,10 @@ void L7A1045::generate(int32_t* out, int count) {
 }
 
 void L7A1045::io_write(uint32_t offset, uint16_t data, uint16_t mem_mask) {
+    static unsigned lr_from = 0, lr_to = 0;
+    static const bool lr = [] { const char* e = getenv("BBUST2_LOGREGS"); if (e) sscanf(e, "%u,%u", &lr_from, &lr_to); return e != nullptr; }();
+    if (lr && (offset & 0xe) != 2 && (offset & 0xe) != 4 && (offset & 0xe) != 6 && hw_frame_number() >= lr_from && hw_frame_number() <= lr_to)
+        fprintf(stderr, "[io %u] port %X = %04X mask %04X\n", hw_frame_number(), offset, data, mem_mask);
     switch (offset & 0xe) {
     case 0x0: voice_select_w(data, mem_mask); break;
     case 0x2: case 0x4: case 0x6: voiceregs_w((int)((offset & 0xe) - 2) / 2, data); break;
@@ -237,7 +248,12 @@ uint16_t L7A1045::voiceregs_r(int offset) {
         m_regs[L6028_Filter_Env][m_cur_channel] |= (uint64_t(vptr->flt_freq) << 16);
         break;
     }
-    return (uint16_t)((m_regs[m_cur_register][m_cur_channel] >> (offset * 16)) & 0xffff);
+    const uint16_t value = (uint16_t)((m_regs[m_cur_register][m_cur_channel] >> (offset * 16)) & 0xffff);
+    static unsigned lr_from = 0, lr_to = 0;
+    static const bool lr = [] { const char* e = getenv("BBUST2_LOGREGS"); if (e) sscanf(e, "%u,%u", &lr_from, &lr_to); return e != nullptr; }();
+    if (lr && hw_frame_number() >= lr_from && hw_frame_number() <= lr_to)
+        fprintf(stderr, "[read %u] v%02d r%X o%d -> %04X (pos %X)\n", hw_frame_number(), m_cur_channel, m_cur_register, offset, value, vptr->pos);
+    return value;
 }
 
 void L7A1045::voiceregs_w(int offset, uint16_t data) {
@@ -246,6 +262,12 @@ void L7A1045::voiceregs_w(int offset, uint16_t data) {
     uint64_t& r = m_regs[m_cur_register][m_cur_channel];
     r &= offset_mask[offset];
     r |= (uint64_t(data) << (offset * 16));
+    // Diagnostics (env BBUST2_LOGREGS=from_frame,to_frame): every voice register write.
+    static unsigned lr_from = 0, lr_to = 0;
+    static const bool lr = [] { const char* e = getenv("BBUST2_LOGREGS"); if (e) sscanf(e, "%u,%u", &lr_from, &lr_to); return e != nullptr; }();
+    if (lr && hw_frame_number() >= lr_from && hw_frame_number() <= lr_to)
+        fprintf(stderr, "[reg %u] v%02d r%X o%d = %04X -> %012llX\n", hw_frame_number(), m_cur_channel, m_cur_register,
+                offset, data, (unsigned long long)r);
 
     // Diagnostics (env BBUST2_LOGFX): what the game asks of the delay effect, which isn't emulated
     // (MAME: "How does the delay effect work?"). Register 7 with destination 0xF sends a voice to
@@ -326,6 +348,14 @@ void L7A1045::control_w(uint16_t data) {
         m_key |= 1u << m_cur_channel;
         g_l7a_keyons[m_cur_channel & 31]++;
         recalc_loop_start(vptr);
+        // Diagnostics (env BBUST2_LOGKEY=from_frame): each voice started, with its sample and settings.
+        static const unsigned logkey_from = getenv("BBUST2_LOGKEY") ? (unsigned)atoi(getenv("BBUST2_LOGKEY")) : 0;
+        if (logkey_from && hw_frame_number() >= logkey_from)
+            fprintf(stderr, "[key %u] v%02d type %u start %06X end %06X loop %06X step %04X env %04X->%04X/%04X "
+                    "flt %04X->%04X/%04X res %X vol %02X/%02X send %02X@%02X\n", hw_frame_number(), m_cur_channel,
+                    vptr->sample_type, vptr->start, vptr->end, vptr->loop_start, vptr->step, vptr->env_volume,
+                    vptr->env_target, vptr->env_step, vptr->flt_freq, vptr->flt_target, vptr->flt_step,
+                    vptr->flt_resonance, vptr->l_volume, vptr->r_volume, vptr->send_dest, vptr->send_level);
     }
     // DMA start/stop: the owner (sound.cpp) checks dma_running() and raises DRQ every 8 samples.
 }
