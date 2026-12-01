@@ -1,5 +1,13 @@
 # ReBusters 2nd release notes
 
+## 0.1.3
+
+- **The game window has its own icon:** the title bar, the taskbar and Alt+Tab now show the game's icon (made
+  from your own copy of the title screen when you install) instead of Windows' plain default.
+
+Same install as before: download `ReBusters2nd-Setup.zip`, run `Setup.exe` and install into the same folder.
+Your settings, controls and save memory are kept.
+
 ## 0.1.2
 
 - **The gun sounds right:** the real cabinet has a small speaker inside each gun, which plays a loud buzz
