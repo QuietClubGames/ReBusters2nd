@@ -12,6 +12,9 @@
 - Leaving the arcade's operator menu (EXIT) restarts the game, as the real board does, instead of opening
   the menu again.
 
+Same install as before: download `ReBusters2nd-Setup.zip`, run `Setup.exe` and install into the same folder.
+Your settings, controls and save memory are kept.
+
 ## 0.1.1
 
 - **The mouse works in the pause menu:** point at a row to choose it, click to change it (the ‹ › arrows step
