@@ -420,6 +420,53 @@ A static recompilation of Beast Busters: Second Nightmare (SNK / ADK, 1998, Hype
   Two candidates, neither documented: the chip's filter scale (0x7FF0 is the largest value the game ever writes,
   which MAME treats as a 7.3 kHz low-pass, and 0x3FFF, about 3.5 kHz, is in force for the shot's first frame),
   and the missing echo. Not changed yet: A/B clips for the owner in `work\gun_compare`.
+  (Later: part of that may be the tripled effects below; the stage's gunfire itself was not tripled.)
+
+## Bullet hits (and some other effects) played three times (2026-11-30, fixed)
+- Report: the zombies' hit sounds don't sound like the videos. Each shot plays one sample chosen by what it hits:
+  0x061431 (a miss: ricochet whine), 0x05D95D (a zombie), 0x05E645, 0x062B12; step 0x555, centred, no echo.
+  Searching the owner's stage-1 video for every effect sample (normalised cross-correlation against the ROM,
+  scratch scripts) finds 0x05D95D 244 times, matching at about 0.7-0.8 even under the music. Ours matched at
+  only 0.5-0.6 with every other voice muted.
+- Cause: the sound program starts an effect by setting up three voices identically (here 31, 25, then a free
+  one found by reading voices' volumes), clearing each one's volume register with the "atomic" port (port 0xC
+  with register 3 selected), and keys on only the last. Our port of MAME's chip only cleared the stored value,
+  so the two voices never keyed on, still "keyed" from an earlier sound, restarted on the new start address
+  and played it too, 0.6 and 1.3 ms apart: three copies at full volume, a comb filter (hollow) with three times
+  the low end. A model of "three copies at 0/31/58 samples" matches ours at 0.86; on the arcade video it is
+  worse than one copy for all 244 hits. Counted over 660 frames of firing (voices given the same start in
+  the frame of a key-on): 0x05D95D and 0x05E645 always 3; 0x27B127 (frequent, stage) 1, 2 or 3; 0x02E2BE,
+  0x0D6978, 0x2410E0 2; the rest (the ricochet, the stage's gunfire 0x25CA90...) 1.
+- Fix, l7a1045.cpp `atomic_w`: clearing register 3 also does what writing 0 to it does (volume 0, key off).
+  Checked: one hit alone now matches the ROM sample at 0.94 (was 0.62); the same sounds are keyed on, in the
+  same numbers, as before; music-only stretches are unchanged and stretches with effects are 1-3 dB quieter;
+  fingerprints unchanged, including with sound on (autoplay 6000 frames, tm_fp.nvram: 6D1C11DB45A5B730 both
+  before and after). Clips in `work\gun_compare\hit_*.wav`.
+- `BBUST2_SOLO=lo,hi` (new, l7a1045.cpp): only voices playing a sample that starts in lo..hi (hex) are heard.
+
+## Sound against the arcade videos, the whole game (2026-12-01)
+- The owner asked whether anything else in the sound is wrong. All headless (no sound on the PC): the whole
+  game with `autoplay_long.txt` (160,000 frames, tm_fp.nvram, key-on and command logs), and each stage song
+  alone (`BBUST2_SND_INJECT="100:01nn0040"`, frames 100-1390, nothing else playing), against the five videos.
+- Music: speed and pitch match (stage 2's opening lines up section for section; pitch 0 cents off, score
+  0.97). Tone, stage 2's music-only opening (the video's first second has beeps; leave it out): within about
+  0.5 dB of the video from 60 Hz to 10 kHz, a few dB less above 10 kHz (the video's codec region). Tried as
+  tests: linear or no interpolation (both further from the video than MAME's sinc above 8 kHz) and the filter
+  jumping to its target (no change): nothing to change.
+- Effects: every effect sample the game uses was searched for in the five videos (normalised
+  cross-correlation, threshold 0.5). Nothing the videos play is missing from ours. Apparent mismatches are
+  neighbouring samples in the ROM (a sample playing on into the next one matches the next one's start) and
+  noise-like effects (the enemies' gunfire, 0x25CA90 and the 0x2A.... set) that can't be found even in our own
+  recordings.
+- Stereo: the stage 1 and stage 2 videos have one channel inverted (left/right correlation -0.5 and 0.0, more
+  "side" than "middle" in the bass), a recording fault, so they say nothing about width. The final-stage video
+  is normal: a little wider than ours (correlation 0.86 against 1.00), as the missing echo would make it.
+- Balance: the zombie hit (fitted at each hit, one channel) against the music in music-only stretches, ours
+  measured inside the game (the game sets the music lower than a song played alone: -2.6 dB on stage 2,
+  -9.6 dB on stage 4): hit over music, video / ours: stage 2 +7.2 / +3.0 dB, stage 4 +15.5 / +13.2 dB. So our
+  music may be 2-4 dB loud against the effects. Two short stretches, cause unknown: left as it is.
+- The echo: no clean repeats show in the videos after the most common echoed effect (it is either smeared or
+  too quiet under the music to measure this way); still not emulated.
 
 ## Next
 1. Real tests by a person: extra mice, a PC light gun, three controllers, online between two PCs.

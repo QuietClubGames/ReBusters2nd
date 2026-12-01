@@ -6,6 +6,9 @@
   for as long as the trigger is held. It was mixed into your speakers at full volume, almost drowning the
   bang. It is now quiet by default: menu, Audio, **Gun speaker**: Off, Quiet or Full. The reload click and
   the continue countdown come from the same speaker, so Quiet keeps them.
+- **Bullets hitting zombies sound as on the arcade:** that sound (and a few other effects) was played two or
+  three times over, a fraction of a millisecond apart, which made it hollow and boomy. It now plays once,
+  matching recordings of a real machine.
 - Leaving the arcade's operator menu (EXIT) restarts the game, as the real board does, instead of opening
   the menu again.
 

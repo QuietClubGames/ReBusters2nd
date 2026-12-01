@@ -144,6 +144,11 @@ void L7A1045::generate(int32_t* out, int count) {
         static int32_t sink[4096 * 2];
         if (!(heard & (1u << i))) out = sink;           // (count is at most a few hundred samples)
         Voice* vptr = &m_voice[i];
+        // Diagnostics (env BBUST2_SOLO=lo,hi, sample ROM addresses in hex): only voices playing a sample that
+        // starts in lo..hi are heard, to record one sound effect on its own.
+        static uint32_t solo_lo = 0, solo_hi = 0xFFFFFFFFu;
+        static const bool solo = [] { const char* e = getenv("BBUST2_SOLO"); if (e) sscanf(e, "%x,%x", &solo_lo, &solo_hi); return e != nullptr; }();
+        if (solo && (vptr->start < solo_lo || vptr->start > solo_hi)) out = sink;
         const uint32_t start = vptr->start, end = vptr->end, step = vptr->step;
         uint32_t pos = vptr->pos, frac = vptr->frac;
         for (int j = 0; j < count; j++) {
@@ -360,7 +365,22 @@ void L7A1045::control_w(uint16_t data) {
     // DMA start/stop: the owner (sound.cpp) checks dma_running() and raises DRQ every 8 samples.
 }
 
-void L7A1045::atomic_w(uint16_t) { m_regs[m_cur_register][m_cur_channel] = 0; }
+// Clears the selected register. For the volume register (3) that also does what writing 0 to it does in
+// voiceregs_w: the voice's volume is 0 and it is keyed off, until the next key-on.
+// The sound program starts some effects (the bullet hitting a zombie, among others) by setting up two or
+// three voices the same way, each after clearing its volume this way, and keying on only the last. MAME (and
+// this port until 2026-11-30) only cleared the stored value, so the voices never keyed on, still running from
+// an earlier sound, played the new sample too, a fraction of a millisecond apart: hollow and boomy. The
+// arcade recordings have one copy (checked on 244 bullet hits). See NOTES.md.
+void L7A1045::atomic_w(uint16_t) {
+    m_regs[m_cur_register][m_cur_channel] = 0;
+    if (m_cur_register == L6028_Volume_Env) {
+        Voice* const vptr = &m_voice[m_cur_channel];
+        vptr->env_volume = 0;
+        vptr->env_pos = 0;
+        m_key &= ~(1u << m_cur_channel);
+    }
+}
 
 uint16_t L7A1045::dma_r16_cb() {
     const uint32_t byteoffs = (m_voice[0].start << 1) + (m_voice[0].pos << 1);
