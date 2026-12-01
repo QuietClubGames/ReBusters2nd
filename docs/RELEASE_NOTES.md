@@ -1,6 +1,6 @@
 # ReBusters 2nd release notes
 
-## Next version
+## 0.1.2
 
 - **The gun sounds right:** the real cabinet has a small speaker inside each gun, which plays a loud buzz
   for as long as the trigger is held. It was mixed into your speakers at full volume, almost drowning the
