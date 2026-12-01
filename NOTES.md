@@ -468,5 +468,35 @@ A static recompilation of Beast Busters: Second Nightmare (SNK / ADK, 1998, Hype
 - The echo: no clean repeats show in the videos after the most common echoed effect (it is either smeared or
   too quiet under the music to measure this way); still not emulated.
 
+## Measuring the echo from the ending video (2026-12-01)
+- The sixth video (Ending / Credits, `Downloads\VidBee\Playlists\...`) plays BGM 10 from 44.9 s with no
+  gameplay. New test switches: `BBUST2_SND_NOGAME=F` (sound.cpp: from frame F the game's own commands don't
+  reach the board, so an injected song plays on alone) and `BBUST2_SENDS=file` (l7a1045.cpp: what the voices
+  send to the delay unit, float32, one channel per upper nibble of the send destination). BGM 10 alone
+  (inject at 100, NOGAME 95) lines up with the video to the sample for ours 8-38 s (video = ours + 43.2427 s,
+  same clock); after that the video's song restarts at a break.
+- The delay unit: at boot the sound program clears its RAM through voice 30 (type 0, frames 1-16); after that
+  nothing per frame. Register A is 0x0000_0001_7FFE on every voice; sends use destination 0xF with upper
+  nibbles 2, 4, 5, 6, 7, 8, A, D, E (BGM 10: 4, 6, A, E; stage 2: 2) and levels F1-FD.
+- The arcade's response to our dry mix (Welch cross-spectrum / input spectrum, scratch `audit/identg.py`;
+  checked: on our own audio it is a clean spike, and on our audio plus a made-up echo it finds the made-up
+  taps): besides the direct sound, a repeat at about 27 ms (+0.43 of the direct in the left channel, -0.45 in
+  the right: opposite polarity) and about 40 ms (+0.5 / +0.45), then a diffuse tail falling about 3.5 dB per
+  50 ms, gone by about 200 ms. Fitted on one half and tested on the other, the 20-200 ms part raises the
+  share of the arcade's sound explained in every case (0.13 -> 0.32, 0.19 -> 0.26, 0.26 -> 0.38,
+  0.26 -> 0.37); beyond 200 ms adds nothing.
+- Not settled: which send nibble gives which delay (the inputs are too alike to separate in this song), and
+  stage 2's opening gives a blurrier response (a bump around 20-40 ms, weak direct path).
+- Then, trying to build it (scratch `audit/echofit.py`, `echofit2.py`): a model of taps at about 27 and 37-40
+  ms plus a decaying tail, fed with what the game actually sends to the delay unit (`BBUST2_SENDS`), explains
+  **nothing** more of the arcade sound on held-out data (0.118 -> 0.112, 0.278 -> 0.276, 0.183 -> 0.175,
+  0.278 -> 0.292). Fed with the whole dry mix instead, the same model does help (0.118 -> 0.155, 0.278 ->
+  0.305, 0.183 -> 0.197, 0.278 -> 0.304). In BGM 10 most notes are not sent to the delay unit at all
+  (1,729 key-ons with send 00@00 against about 1,350 sent), so the lingering sound follows all the music, not
+  the part the game sends to the echo. With the videos' left/right channels barely alike for centred music
+  (and inverted in two of them), the likeliest source is the room and microphone the videos were recorded
+  with, not the chip. **Decision: no echo built**; measuring the chip's own delay needs a line-level
+  recording of a real board. `BBUST2_SND_NOGAME` and `BBUST2_SENDS` stay as test switches.
+
 ## Next
 1. Real tests by a person: extra mice, a PC light gun, three controllers, online between two PCs.

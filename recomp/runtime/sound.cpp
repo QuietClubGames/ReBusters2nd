@@ -332,6 +332,10 @@ extern "C" void sound_main_write(uint32_t pa, uint32_t v, uint32_t mask) {
         if (mask & 0x0000ffffu) main_latch[1] = (uint16_t)v;
         g_replay_latch[0] = main_latch[0]; g_replay_latch[1] = main_latch[1];
     } else if (pa == 0x68000008) {
+        // Tests (env BBUST2_SND_NOGAME=F): from frame F on, the game's own commands don't reach the board, so a
+        // song given with BBUST2_SND_INJECT plays on alone for as long as the run lasts.
+        static const unsigned nogame_from = getenv("BBUST2_SND_NOGAME") ? (unsigned)atoi(getenv("BBUST2_SND_NOGAME")) : ~0u;
+        if (hw_frame_number() >= nogame_from) return;
         if ((mask & 0xffff0000u) && ((v >> 16) & 1)) {
             // Diagnostics (env BBUST2_SNDCMDS=file): every command the game gives the board, "frame latch".
             static FILE* cmdlog = [] { const char* e = getenv("BBUST2_SNDCMDS"); return e ? fopen(e, "w") : (FILE*)nullptr; }();

@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 
 extern "C" uint32_t hw_frame_number(void);
 
@@ -135,6 +136,11 @@ uint64_t g_l7a_keyons[32];              // diagnostics: key-ons per voice (which
 
 void L7A1045::generate(int32_t* out, int count) {
     for (int j = 0; j < count * 2; j++) out[j] = 0;
+    // Diagnostics (env BBUST2_SENDS=file): what the voices send to the delay ("echo") unit (destination 0xF),
+    // one channel per value of the destination's upper nibble, float32, 16 channels, at the output rate.
+    static FILE* sends_file = [] { const char* e = getenv("BBUST2_SENDS"); return e ? fopen(e, "wb") : (FILE*)nullptr; }();
+    static float sends[4096][16];
+    if (sends_file) memset(sends, 0, sizeof(float) * 16 * (size_t)count);
     // Diagnostics (env BBUST2_VOICE_MASK=hex): only those voices are heard (the others still run), to listen
     // to the music without the effects or the other way round.
     static const uint32_t heard = [] { const char* e = getenv("BBUST2_VOICE_MASK"); return e ? (uint32_t)strtoul(e, nullptr, 16) : 0xFFFFFFFFu; }();
@@ -192,6 +198,8 @@ void L7A1045::generate(int32_t* out, int count) {
             out[j * 2 + 1] += (int32_t)((fout * (int64_t)(uint64_t(vptr->r_volume) * uint64_t(vptr->env_volume))) >> 24);
             if (vptr->send_level > 0) {
                 const int dest = vptr->send_dest & 0xf;
+                if (sends_file && dest == 0xf && out != sink)
+                    sends[j][vptr->send_dest >> 4] += (float)((fout * (int64_t)(uint64_t(vptr->send_level) * uint64_t(vptr->env_volume))) >> 24);
                 if (dest < 8) {
                     const int o = k_channel_remap[dest];
                     const int64_t send = ((fout * (int64_t)(uint64_t(vptr->send_level) * uint64_t(vptr->env_volume))) >> 24) * g_gun_speaker_gain >> 8;
@@ -205,6 +213,7 @@ void L7A1045::generate(int32_t* out, int count) {
         vptr->frac = frac;
         out = real_out;
     }
+    if (sends_file) fwrite(sends, sizeof(float) * 16, (size_t)count, sends_file);
 }
 
 void L7A1045::io_write(uint32_t offset, uint16_t data, uint16_t mem_mask) {
