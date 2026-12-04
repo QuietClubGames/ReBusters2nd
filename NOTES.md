@@ -706,3 +706,9 @@ The owner asked for broader controller support "like SDL2" (until now XInput onl
 ## Next
 1. Real tests by a person: extra mice, a PC light gun, three controllers (now any kind: PlayStation, Switch,
    8BitDo, arcade sticks), online between two PCs.
+
+## Menu style: Tabs, now the default (2026-12-04, 0.1.7)
+
+A third choice in System > Menu style, and the default (the owner, same day: all five recomps), copied from ReFury's version (D:\Recomp Shared\tabs_menu\refury_tabs.diff) at the owner's request. It works exactly like Quick (two_step() is only style 0); only the drawing differs: a purple band across the top (PAUSE, the game's name, the PAUSED tag, the sections as tabs on a gliding green bar, Q/E or LB/RB at the ends, all clickable), no strip on the left, the panel lower with no title (the tab names it), the logo faint inside the panel (a player's own picture goes there too, tall), the preview card on the left up to 700 wide, and the save cards moved up. settings.cpp allows menu_style 0..2. Fingerprints unchanged (A946DC8D0893D232 / F6DE8383EAE0219B). Pictures in work/tabs (--set menu_style=2).
+Default: settings_defaults sets menu_style = 2, and the ini key is now "pause_menu_style" (as ReFury's), so an old "menu_style = 0" line from earlier installs is ignored once and everyone starts on Tabs; Two steps and Quick can still be chosen. Checked: no settings.ini, and an old one with "menu_style = 0", both open in Tabs (work/tabs/fresh.png, old.png).
+README for 0.1.7: the menu section is written for Tabs (tabs table, Two steps / Quick as the older choices); the menu pictures were retaken in Tabs (work/readme017/shots.sh; menu_list.png gave way to menu_tabs.png, hints.png is now two strips: keyboard, then controller).

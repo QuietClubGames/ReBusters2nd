@@ -20,6 +20,7 @@ void settings_defaults(Settings* s) {
     s->bg_sound = 1;               // as before: the sound carries on behind other windows
     s->bg_pause = 0;               // off: the owner doesn't want the game stopping by itself (System page to turn on)
     s->menu_mouse = 1;             // on (owner, 2026-12-04): the players hold a mouse or a gun
+    s->menu_style = 2;             // Tabs (owner, 2026-12-04, all five recomps)
     s->region = REGION_USA;        // English by default; Japanese stays selectable
     s->online_delay = 2;
     s->online_port = 7600;
@@ -61,7 +62,7 @@ static const struct { const char* key; size_t ofs; int lo, hi; } k_fields[] = {
     {"gun_speaker", offsetof(Settings, gun_speaker), 0, 2},
     {"sound_in_background", offsetof(Settings, bg_sound), 0, 1},
     {"pause_in_background", offsetof(Settings, bg_pause), 0, 1},
-    {"menu_style", offsetof(Settings, menu_style), 0, 1},
+    {"pause_menu_style", offsetof(Settings, menu_style), 0, 2},   // (was "menu_style": renamed so earlier installs start on Tabs once)
     {"menu_mouse", offsetof(Settings, menu_mouse), 0, 1},
     {"region", offsetof(Settings, region), 0, REGION_COUNT - 1},
     {"online_delay", offsetof(Settings, online_delay), 0, 6},

@@ -220,22 +220,18 @@ coins needed.
 
 ## The menu
 
-<img src="docs/images/menu_list.png" alt="The pause menu, choosing a section" width="420" align="right">
+<img src="docs/images/menu_tabs.png" alt="The pause menu: the sections as tabs across the top, the Picture page's settings below" width="420" align="right">
 
 Press **Tab** or **Esc** on the keyboard, or **Back + Start** on a controller. The game pauses while the menu
-is open. The sections are down the left, on a purple strip with the game's logo (taken from your ROMs).
-
-It works in two steps: choose a section, go in, change things, come back. While you choose, the section's
-settings show dimmed on the right; once you go in, they light up.
+is open. The sections are **tabs** along a purple band across the top; the chosen section's settings are in
+the panel below, with the game's logo (taken from your ROMs) faint behind them.
 
 | | Controller | Keyboard | Mouse |
 |---|---|---|---|
-| Choose a section | D-pad or stick up / down | Arrow keys | Click it |
-| Go in | A (or right) | Enter | Click it |
-| Choose a setting / change it | Up / down, then left / right or A | Arrows, Enter | Point at it, click (‹ › step a value) |
-| Come back to the sections | B | Esc | Right click |
-| Jump to the next section | LB / RB | Q / E | |
-| Back to the game | B on the sections, or Start | Esc on the sections, or Tab | Click RESUME |
+| Change tab | LB / RB | Q / E | Click the tab (or Q / E at the ends of the band) |
+| Choose a setting | D-pad or stick up / down | Up / down | Point at it |
+| Change it | Left / right, or A | Left / right, or Enter | Click it (‹ › step a value) |
+| Back to the game | B or Start | Esc or Tab | Click RESUME, or right click |
 
 On a PlayStation pad A is Cross, B is Circle and LB / RB are L1 / R1; on a Switch pad they are A, B and L / R.
 What each button does right now is always along the bottom of the menu, and with the mouse those hints are
@@ -245,20 +241,22 @@ buttons too.
 
 <img src="docs/images/hints.png" alt="The hints along the bottom: keyboard, then controller" width="820">
 
-*The hints along the bottom while choosing a section and inside one: keyboard above, controller below.*
+*The hints along the bottom: keyboard above, controller below.*
 
 Hold **Y** (Triangle; **P** on the keyboard, or the middle mouse button) to **peek**: the menu fades away and
 the paused game shows full size with the settings as they are now; let go and the menu comes back where it was.
 
 The mouse works in the menu from the start. If you'd rather it didn't (say a light gun moves the pointer),
-turn off **System > Menu mouse**. Prefer the old way, where LB / RB change the section and the settings are
-chosen straight away? **System > Menu style: Quick**.
+turn off **System > Menu mouse**.
+
+**Prefer the earlier menus?** They're still there, in **System > Menu style**: **Two steps** (the sections down
+the left: choose one, A to go in, B to come back) or **Quick** (the same strip on the left, worked like the tabs).
 
 <img src="docs/images/menu.png" alt="The Picture page, with the screen filter's preview card" width="400"> <img src="docs/images/peek.png" alt="Peek: the menu faded away, the paused game full size" width="400">
 <img src="docs/images/sound.png" alt="The Sound page" width="400"> <img src="docs/images/system.png" alt="The System page" width="400">
 <img src="docs/images/quit.png" alt="The Quit box" width="400">
 
-*Left to right: choosing a screen filter shows the paused game through it on a card; holding Y (P) to peek;
+*Left to right: choosing a screen filter shows the paused game through it on a big card; holding Y (P) to peek;
 the Sound page; the System page; the Quit box.*
 
 | Section | What's there |
@@ -268,7 +266,7 @@ the Sound page; the System page; the Quit box.*
 | **Picture** | Window / borderless / exclusive full screen, window size, monitor, picture shape (4:3, stretch, whole-number), enhanced or original graphics, quality, screen filter (sharp, smooth, scanlines, CRT, CRT curved, with a preview card showing the paused game close up through it), frame pacing, graphics card, light-gun border, frame-rate counter |
 | **Sound** | Volume, gun speaker (off, quiet, full: the sounds the cabinet played from a small speaker inside each gun, such as the buzz while firing and the reload click), mute, sound in the background (on / off), sound output (Automatic or any of the PC's speakers, headphones, TVs) |
 | **Controls** | Mice (one player, or one per player), mouse speed, controller schemes, keys and buttons for each player, sticks, stick speed, dead zone, restore defaults |
-| **System** | The arcade's settings (below), the BIOS region, the arcade's operator menu, pause in the background (off unless you turn it on), Menu style, Menu mouse |
+| **System** | The arcade's settings (below), the BIOS region, the arcade's operator menu, pause in the background (off unless you turn it on), Menu style (Tabs, Two steps or Quick), Menu mouse |
 | **Online** | Experimental. Host a game, join one by address, input delay, this PC's address, leave |
 | **Quit** | A small box: back to the game, restart the game, or quit to the desktop |
 
@@ -369,7 +367,7 @@ game, your controls to the other player.
 | `controls.ini` | Keys, controller buttons and schemes. It can be edited by hand; the comments at its top explain it |
 | `nvram.bin` | The arcade's own save memory: operator settings and high scores |
 | `saves\` | Your save states (`slot1.state` ... `slot8.state`, and `undo.state` for undoing a load). Save states from an older version of the game can't be loaded |
-| `menu_art.bmp`, `menu_logo.bmp` | The title screen and its logo, made from your ROMs: the logo is drawn in the menu's strip. Put your own `menu_art.png` next to them to use that instead |
+| `menu_art.bmp`, `menu_logo.bmp` | The title screen and its logo, made from your ROMs: the logo is drawn faint behind the menu's settings (in the strip on the left with the older menu styles). Put your own `menu_art.png` next to them to use that instead |
 | `bbust2.log` | What happened in the last run. `bbust2.old.log` is the run before |
 | `setup.log` | What Setup did |
 | `SDL2.dll`, `gamecontrollerdb.txt` | Controller support. A newer `gamecontrollerdb.txt` from SDL_GameControllerDB can replace this one |

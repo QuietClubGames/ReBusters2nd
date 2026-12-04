@@ -1,5 +1,17 @@
 # ReBusters 2nd release notes
 
+## 0.1.7
+
+- **A new menu look, Tabs, is now the default.** The sections are tabs along a purple band across the top:
+  LB / RB (Q / E) change tab, up / down choose a setting, left / right change it, B (Esc) goes back to the
+  game, and the mouse clicks the tabs. The screen filter's preview card is twice the size, and the logo sits
+  faint behind the settings.
+- Updating starts you on Tabs once, whatever you had before. The earlier menus are still there in
+  **System > Menu style**: Two steps (sections down the left, A to go in) and Quick.
+
+Same install as before: download `ReBusters2nd-Setup.zip`, run `Setup.exe` and install into the same folder.
+Your settings, controls, save memory and save states are kept.
+
 ## 0.1.6
 
 - **Saving over a filled slot no longer asks.** On the Save states page, X (F5) saves into the chosen slot
