@@ -798,3 +798,5 @@ again only after turning the setting off and on.
   the trigger frames 3000-3600, a pulse every 0.10 s; setting off, the port never opens. Damage pulses and
   life values arrive for all three. Trace: BBUST2_GUN_OUTPUT_TRACE.
 - Fingerprints unchanged (headless runs don't call it).
+- Hook of the Reaper game file: extras/hook_of_the_reaper/bbust2.txt, the contributor's two-player file with
+  "Players 3" and a P3 block copied from P2 (also attached to the release). Not tried in Hook of the Reaper here.

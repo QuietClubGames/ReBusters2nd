@@ -165,8 +165,9 @@ can be turned off: **Controls → Show crosshairs**. Only the sights go; aiming 
 [Hook of the Reaper](https://github.com/Fusion-Lightguns/Hook-Of-The-Reaper) when each player fires, is hurt, and how much
 ammo and life they have, the same way MAME does (its "network" outputs, on this PC only, port 8000). Hook of
 the Reaper then fires the gun's solenoid or rumble on every shot, tapped or held. It needs a game file for
-`bbust2`: the one jackiebrown098 posted in [issue 4](https://github.com/QuietClubGames/ReBusters2nd/issues/4)
-works for players 1 and 2 (add P3 the same way for a third gun). The outputs are `MSOP_P1_Recoil`, `MSOP_P1_Damage`, `MSOP_P1_Ammo` and `MSOP_P1_Life`, and the same for
+`bbust2`: download [bbust2.txt](extras/hook_of_the_reaper/bbust2.txt) (also attached to each release) and put
+it in Hook of the Reaper's game files folder. It is jackiebrown098's file from
+[issue 4](https://github.com/QuietClubGames/ReBusters2nd/issues/4), with player 3 added. The outputs are `MSOP_P1_Recoil`, `MSOP_P1_Damage`, `MSOP_P1_Ammo` and `MSOP_P1_Life`, and the same for
 P2 and P3. Leave the setting off if you don't use it.
 
 ### Controllers
