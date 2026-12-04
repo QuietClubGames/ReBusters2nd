@@ -264,7 +264,7 @@ the Sound page; the System page; the Quit box.*
 | Section | What's there |
 |---|---|
 | **Resume** | Straight back to the game |
-| **Save states** | Eight slots with pictures and dates: Enter (A) load, F5 (X) save here, Delete (Y) delete. A second press confirms replacing or deleting |
+| **Save states** | Eight slots with pictures and dates: Enter (A) load, F5 (X) save here, Delete (Y) delete. Saving over a filled slot replaces it at once; deleting asks for a second press |
 | **Picture** | Window / borderless / exclusive full screen, window size, monitor, picture shape (4:3, stretch, whole-number), enhanced or original graphics, quality, screen filter (sharp, smooth, scanlines, CRT, CRT curved, with a preview card showing the paused game close up through it), frame pacing, graphics card, light-gun border, frame-rate counter |
 | **Sound** | Volume, gun speaker (off, quiet, full: the sounds the cabinet played from a small speaker inside each gun, such as the buzz while firing and the reload click), mute, sound in the background (on / off), sound output (Automatic or any of the PC's speakers, headphones, TVs) |
 | **Controls** | Mice (one player, or one per player), mouse speed, controller schemes, keys and buttons for each player, sticks, stick speed, dead zone, restore defaults |
@@ -296,7 +296,7 @@ with a small picture of the moment and the date.
 
 On the menu's **Save states** page: **A** (Enter) loads the chosen slot, **X** (F5) saves the paused moment into
 it, **Y** (Delete) deletes it; with the mouse, click a slot and then a button along the bottom. Saving over a
-filled slot or deleting asks for a second press. The keys and buttons can be changed on **Controls > Show: Save
+filled slot replaces it straight away; deleting asks for a second press. The keys and buttons can be changed on **Controls > Show: Save
 states**. Back on its own still puts in a coin when you let go. Save states are off during online play.
 
 <br clear="right">

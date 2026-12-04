@@ -688,6 +688,21 @@ The owner asked for broader controller support "like SDL2" (until now XInput onl
 - README pictures (TRACKER 4b): paused at displayed frame 4800 of the free-play autoplay (tm_fp.nvram,
   autoplay.txt), 1600x900 windows, script work/readme/shots.sh.
 
+## 0.1.6: save over a filled slot at once; "B reloads and bombs" checked (2026-12-04)
+- Owner's choice "Never ask" (same as ReFury): the Save states page's X / F5 saves into a filled slot at once
+  (menu.cpp saves_key: no 'X' arming; the "Press X again to replace" help line gone). Delete still asks.
+  Tested: quick save into slot 1 at frame 2700, the page at 4800, one F5 press replaced it ("Saved (frame
+  4800)", the card shows the new picture).
+- Owner's report on an Xbox pad: B both bombs and reloads (the bullets refill). Checked: the Standard preset
+  is A / RT fire, X / RB pump, B / LB bomb (fe_input.cpp k_presets); no controls.ini on the owner's install, so
+  that preset; input.cpp sends B3 as bit 0x04 only (pump is 0x02). With a script pressing only p1b3 the game's
+  memory shows none of the pump's changes (the pump's 0x80007C90-7CA7 bytes stay as with no press); the bomb
+  count is **0x8019B753** (player 1; 2 -> 1), score 0x8019B744 (32-bit), life 0x8019B74D (50 full). Both the
+  pump and the bomb play a long sound on the gun's own speaker (gun-speaker-only recordings, BBUST2_GUNSPK 0
+  vs 256). Not found: the ammo counter. In scripted play the bullet icons never went down (tapping or holding
+  the trigger, early or late in stage 1, 600 frames), so whether a bomb refills them could not be seen here;
+  if it does, it is the game's own rule, since nothing else reaches the game. Work files: work/bombtest.
+
 ## Next
 1. Real tests by a person: extra mice, a PC light gun, three controllers (now any kind: PlayStation, Switch,
    8BitDo, arcade sticks), online between two PCs.

@@ -1,5 +1,16 @@
 # ReBusters 2nd release notes
 
+## 0.1.6
+
+- **Saving over a filled slot no longer asks.** On the Save states page, X (F5) saves into the chosen slot
+  straight away, even if it already holds a save. Deleting (Y / Delete) still asks for a second press. Quick
+  save was already instant and is unchanged.
+- Controller buttons checked after a report that B both bombs and reloads: on the Standard layout B is only
+  the bomb, and X or RB reloads; the game is never sent a reload when B is pressed.
+
+Same install as before: download `ReBusters2nd-Setup.zip`, run `Setup.exe` and install into the same folder.
+Your settings, controls, save memory and save states are kept.
+
 ## 0.1.5
 
 0.1.4 was never published on its own, so its changes (below) come with this one: most controllers,
