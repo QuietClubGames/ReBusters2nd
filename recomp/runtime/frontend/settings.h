@@ -17,6 +17,9 @@ struct Settings {
     int window_size;      // index into the window sizes (fe_window.cpp)
     int monitor;          // 0 = the monitor the window is on / primary, else 1-based display number
     int aspect;           // ASPECT_*
+    int show_crosshairs;  // 1 = the game's aiming sights are drawn (0 hides them: light guns; aiming unchanged)
+    int gun_outputs;      // 1 = light-gun outputs (recoil etc.) on 127.0.0.1:8000 for Hook of the Reaper (gun_outputs.cpp)
+    int sides;            // what fills the screen beside a 4:3 picture: 0 black, 1 the picture blurred, 2 bezel art (bezel.png)
     int hud_edges;        // widescreen: 1 = the fight display (health bars, boxes) sits at the screen edges, 0 = arcade position
     int wide_2d;          // widescreen: 1 = full-screen 2D pictures (flashes, flames, portraits) widened, 0 = 4:3 as the arcade
     int enhanced;         // 1 = high-resolution renderer (when one is plugged in, see hd_hook.h), 0 = original picture
@@ -26,8 +29,10 @@ struct Settings {
     int gpu;              // 0 = automatic (most video memory), else 1-based adapter number; applies after restart
     int show_fps;
     int volume;           // 0-100
+    int music_volume;     // 0-100: the music's share (l7a1045.cpp sorts each voice by the sample it plays)
+    int effects_volume;   // 0-100: everything else (effects, voices, the gun speakers)
     int mute;
-    int gun_speaker;      // the speakers inside the guns, in the PC mix: 0 off, 1 quiet (default), 2 full
+    int gun_speaker;      // 0-100: the speakers inside the guns, in the PC mix (default 50, the old "Quiet"; 100 the old "Full")
     int bg_sound;         // 1 = the sound carries on while another window is in front, 0 = quiet then
     int bg_pause;         // 1 = the game stops while another window is in front (not online, not in test runs)
     int menu_style;       // the pause menu: 0 two steps (choose a section, A to go in, B back), 1 quick (LB / RB sections, rows at once),

@@ -1,5 +1,6 @@
 // HNG64 video output for the Beast Busters: Second Nightmare recomp (video.cpp).
 #pragma once
+extern int g_hide_crosshairs;   // Controls > Show crosshairs off: the game's aiming sprites aren't drawn (video.cpp)
 #include <stdint.h>
 #include <vector>
 

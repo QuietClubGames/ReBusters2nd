@@ -76,6 +76,10 @@ ACCESS(display_mode, display_mode)
 ACCESS(window_size, window_size)
 ACCESS(monitor, monitor)
 ACCESS(aspect, aspect)
+ACCESS(sides, sides)
+ACCESS(show_crosshairs, show_crosshairs)
+ACCESS(gun_outputs, gun_outputs)
+static int sides_shown(void) { return g_settings.aspect != ASPECT_STRETCH; }   // (stretched, there are none)
 ACCESS(hud_edges, hud_edges)
 ACCESS(wide_2d, wide_2d)
 static int widescreen_on(void) { return g_settings.aspect == ASPECT_WIDE; }
@@ -96,6 +100,8 @@ ACCESS(gpu, gpu)
 ACCESS(fps, show_fps)
 ACCESS(gun_border, gun_border)
 ACCESS(volume, volume)
+ACCESS(music_volume, music_volume)
+ACCESS(effects_volume, effects_volume)
 ACCESS(mute, mute)
 ACCESS(bg_sound, bg_sound)
 ACCESS(bg_pause, bg_pause)
@@ -235,6 +241,7 @@ static const char* name_winsize(int i) {
 }
 // (ReSho 64's "Widescreen" shape is left out: not yet made for this game's stages; NOTES.md)
 static const char* const k_aspect[] = {"Arcade 4:3", "Stretch to fill", "4:3, whole-number scale"};
+static const char* const k_sides[] = {"Black", "Blurred picture", "Bezel art"};
 static const char* const k_hud[] = {"Arcade position", "Screen edges"};
 static const char* const k_wide2d[] = {"Arcade 4:3", "Widened"};
 static const char* const k_graphics[] = {"Enhanced", "Original arcade"};
@@ -242,7 +249,6 @@ static const char* const k_quality[] = {"Auto (keeps 60 fps)", "Low  1\xC3\x97, 
                                         "High  4\xC3\x97", "Ultra  6\xC3\x97", "Extreme  8\xC3\x97"};
 static const char* const k_filter[] = {"Sharp", "Smooth", "Scanlines", "CRT", "CRT (curved)"};
 static const char* const k_gun_border[] = {"Off", "Thin", "Medium", "Thick"};
-static const char* const k_gun_speaker[] = {"Off", "Quiet", "Full"};
 static const char* const k_pacing[] = {"Arcade speed  59.43 Hz", "Display vsync"};
 static const char* const k_player[] = {"Player 1", "Player 2", "Player 3"};
 static const char* const k_mice[] = {"One player", "One per player"};
@@ -319,6 +325,7 @@ static const Item k_picture[] = {
     DCHOICE("Window size", "Size of the window when not in full screen.", get_window_size, set_window_size, count_winsizes, name_winsize, windowed),
     DCHOICE("Monitor", "Which display to use for full screen (and to place the window on).", get_monitor, set_monitor, count_monitors, name_monitor, nullptr),
     CHOICE("Picture shape", "The arcade monitor was 4:3: keep that shape, stretch it to fill the screen, or keep it at a whole-number scale.", get_aspect, set_aspect, k_aspect, nullptr),
+    CHOICEV("Sides", "What fills the screen beside the 4:3 picture. Black; Blurred picture: a dark, blurred copy of the game; Bezel art: your own picture, saved as bezel.png next to ReBusters2nd.exe (black if there is none).", get_sides, set_sides, k_sides, sides_shown),
     CHOICE("Graphics", "Enhanced redraws the 3D on your graphics card at high resolution. F9 switches while playing.", get_graphics, set_graphics, k_graphics, nullptr),
     CHOICE("Quality", "Auto starts sharp and steps down by itself if your graphics card can't keep full speed. Low is the arcade's own resolution with no edge smoothing, for handhelds such as the Steam Deck.", get_quality, set_quality, k_quality, enhanced_on),
     {IT_CHOICE, "Screen filter", "Sharp, smooth, simple scanlines, or the look of an arcade monitor: CRT (flat) or CRT (curved, like the tube's glass). The card on the left shows it on the paused game.",
@@ -329,8 +336,10 @@ static const Item k_picture[] = {
     TOGGLE("Frame rate counter", "Shows frames per second in the corner of the screen.", get_fps, set_fps),
 };
 static const Item k_audio[] = {
-    SLIDER("Volume", "Music, voices and effects (the arcade board mixes them together).", get_volume, set_volume, 0, 100, 5),
-    CHOICE("Gun speaker", "Sounds the cabinet played from a small speaker inside each gun: a buzz while firing, the reload click, the continue countdown.", get_gun_speaker, set_gun_speaker, k_gun_speaker, nullptr),
+    SLIDER("Volume", "Everything: music, voices and effects.", get_volume, set_volume, 0, 100, 5),
+    SLIDER("Music", "The music, against the effects. The arcade board plays both on one sound chip; ReBusters 2nd tells them apart by the recordings they use.", get_music_volume, set_music_volume, 0, 100, 5),
+    SLIDER("Effects", "Gunfire, hits, monsters and voices, against the music (the gun speakers have their own slider).", get_effects_volume, set_effects_volume, 0, 100, 5),
+    SLIDER("Gun speaker", "Sounds the cabinet played from a small speaker inside each gun: a buzz while firing, the reload click, the continue countdown. 50% is the level it always had; at 100% the buzz is about as loud as everything else together.", get_gun_speaker, set_gun_speaker, 0, 100, 5),
     TOGGLE("Mute", "Silence all sound.", get_mute, set_mute),
     TOGGLE("Sound in the background", "Off: the game goes quiet while another window is in front, and the sound comes back when you return.", get_bg_sound, set_bg_sound),
     DCHOICE("Sound output", "Where the sound plays: speakers, headphones, a TV. Automatic follows the Windows default. Changes straight away.", get_audio_dev, set_audio_dev, count_audio_devs, name_audio_dev, nullptr),
@@ -340,6 +349,8 @@ static const Item k_controls[] = {
     INFO("Guns with a mouse", "By default left fires, right reloads, middle throws a bomb; side buttons coin and Start. Change them: Show, Mouse buttons.", info_mice),
     SLIDER_EN("Mouse speed", "How far the sight moves per mouse movement. Light guns and tablets point directly.", get_mouse_speed, set_mouse_speed, 25, 400, 25, mice_each),
     ACTION("Choose mice again", "Forget which mouse is whose; each one's next click takes the next free gun again.", act_reassign_mice, mice_each),
+    TOGGLE("Show crosshairs", "The aiming sights the game draws for each player. Turn them off with a real light gun, where you aim with the gun itself; aiming works the same either way.", get_show_crosshairs, set_show_crosshairs),
+    TOGGLE("Light-gun outputs", "For light guns with recoil, through Hook of the Reaper: tells it when each player fires, is hurt, and their ammo and life (MAME network outputs, this PC only, port 8000). Off unless you use it.", get_gun_outputs, set_gun_outputs),
     INFO("Controllers", "Most controllers work: Xbox, PlayStation, Switch, 8BitDo, arcade sticks, USB pads. The first one connected is player 1, the second player 2, the third player 3.", info_controllers),
     CHOICEV("Player", "Whose keys and buttons to change. Each row shows the keyboard key, then the controller buttons.", get_player, set_player, k_player, view_player),
     CHOICEV("Control scheme", "Ready-made controller layouts. Change any control and this becomes Custom, which is kept for you.", get_scheme, set_scheme, k_scheme, view_player),

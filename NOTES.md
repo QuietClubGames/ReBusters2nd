@@ -712,3 +712,89 @@ The owner asked for broader controller support "like SDL2" (until now XInput onl
 A third choice in System > Menu style, and the default (the owner, same day: all five recomps), copied from ReFury's version (D:\Recomp Shared\tabs_menu\refury_tabs.diff) at the owner's request. It works exactly like Quick (two_step() is only style 0); only the drawing differs: a purple band across the top (PAUSE, the game's name, the PAUSED tag, the sections as tabs on a gliding green bar, Q/E or LB/RB at the ends, all clickable), no strip on the left, the panel lower with no title (the tab names it), the logo faint inside the panel (a player's own picture goes there too, tall), the preview card on the left up to 700 wide, and the save cards moved up. settings.cpp allows menu_style 0..2. Fingerprints unchanged (A946DC8D0893D232 / F6DE8383EAE0219B). Pictures in work/tabs (--set menu_style=2).
 Default: settings_defaults sets menu_style = 2, and the ini key is now "pause_menu_style" (as ReFury's), so an old "menu_style = 0" line from earlier installs is ignored once and everyone starts on Tabs; Two steps and Quick can still be chosen. Checked: no settings.ini, and an old one with "menu_style = 0", both open in Tabs (work/tabs/fresh.png, old.png).
 README for 0.1.7: the menu section is written for Tabs (tabs table, Two steps / Quick as the older choices); the menu pictures were retaken in Tabs (work/readme017/shots.sh; menu_list.png gave way to menu_tabs.png, hints.png is now two strips: keyboard, then controller).
+
+## Music and Effects volume (2026-12-04, asked for in issue 1)
+- Request (GitHub issue 1): the hit sounds are a little low and the music too loud; separate sliders for music
+  and effects. (Our own measurement on 2026-12-01 had our music 2-4 dB loud against the effects, cause unknown.)
+- The board has no such split: one L7A1045 plays both, and the sound program hands out all 32 voices as they come
+  free (BBUST2_LOGKEY: a song alone keys on every voice from 1 to 31). The end marker doesn't tell them apart
+  either (songs also use end 0xFFFFF0 and stop notes themselves).
+- What does: the samples. Each song (BGM 0-10, commands 0x0100-0x010A; 0x010B on plays nothing; BGM 0, the story,
+  added later: it was missed at first and would have followed Effects) played alone,
+  4 minutes each (BBUST2_SND_INJECT, BBUST2_SND_NOGAME=95), logs every sample a song uses; anything else is an
+  effect. tools/make_music_samples.py writes the list into recomp/runtime/l7a_music_samples.h, and
+  l7a1045.cpp scales each voice's output to the PC's speakers by g_music_gain or g_effects_gain (Sound > Music,
+  Sound > Effects, same curve as Volume). The gun-speaker sends are left out of that: they have their own slider. At 100 / 100 nothing changes (the gain is skipped).
+- Song 2 (stage 1) plays the gunfire bursts 0x25CA90 / 0x25DAD2 / 0x25EB08 itself, with the same settings as
+  the stage's gunfire: battle noise written into the song. They count as music.
+  Checked: autoplay with the trigger never pressed keys them at the song's own rate (about 143 per 10 s, as the
+  song alone), the same as with firing; the player's shots are the gun-speaker buzz 0x21AA4F and the hit sounds
+  (0x05D95D, 0x061431, 0x05E645, 0x062B12), all effects.
+- Checked: the list (229 samples for BGM 1-10, 241 with BGM 0) is the same after 100 s and after 4 minutes of each song. A recording with
+  Music 0 plus one with Effects 0 adds up to the normal one exactly (autoplay, 8000 frames: difference 0 in
+  every sample). Fingerprints unchanged (A946DC8D0893D232 / F6DE8383EAE0219B). Windowed runs' fingerprints
+  differ in their top 16 bits from run to run whatever the settings (they read the PC's clock).
+- Not settled: an effect that happens to use a sample some song also uses follows the Music slider.
+- Gun speaker is now a slider too (owner: "separate all the sounds"): settings gun_speaker 0-100, ini key
+  gun_speaker_volume, gain = v*v*256/10000, so 50% is 64 (the old Quiet, still the default) and 100% is 256 (the
+  old Full). An old "gun_speaker = 0/1/2" line is read as 0 / 50 / 100 (settings_set). Checked with recordings:
+  the default is exactly as before, and the old Full equals 100%. Fingerprints unchanged.
+
+## Picture > Sides: Black, Blurred picture, Bezel art (2026-12-04)
+- The owner asked for the black bars beside the 4:3 picture to be fillable, as ReFury and ReSho 64 do ("Sides on 4:3
+  screens: Black / Blurred picture"), plus the bezel from jackiebrown098's patch (GitHub issue 4).
+- settings `sides` (0-2, default 0 Black), menu row "Sides" under Picture shape, hidden when stretched.
+  fe_d3d11.cpp `draw_sides`, after the picture and before the light-gun border: both fills are drawn with a
+  scissor over the four margins only, so nothing is drawn over the game's picture and aiming is untouched.
+- Blurred picture: ReFury's way (the picture stretched over the screen, blurred and darkened) left a plaid
+  pattern here (49 taps 30 pixels apart). So the picture is first shrunk into a 32x28 target (blurred while
+  shrinking, taps 10 pixels apart), and that is blurred over the sides one of its pixels per tap: a smooth glow
+  in the screen's colours. Darkened by 0.45 (ReFury's 0.7 was nearly black on this game's dark stages). With
+  the high-resolution renderer the drawn picture is copied out first (as the screen filters do).
+- Bezel art: bezel.png or bezel.jpg next to the exe, read with the menu art's loader (premultiplied, so over
+  black it needs no blending), stretched over the screen, drawn in the margins (as the contributor's patch did).
+  No file: black, and the log says so. GDI fallback: black always.
+- Checked: pictures of all three in play (work/sides, a test bezel of our own, removed afterwards); fingerprints
+  unchanged.
+
+## "Hit sounds sometimes missing" (GitHub issue 1, 2026-12-04): the game's own sound program
+- autoplay_long.txt, 30,000 frames, three players firing (BBUST2_SNDCMDS + BBUST2_LOGKEY). The hit sounds are
+  sound commands 0x201E (a miss, ricochet 0x061431), 0x201C (a zombie, 0x05D95D), 0x201D (0x05E645) and 0x2020
+  (0x062B12), keyed on in the same frame as the command almost always. Of 3,445 such requests, 19 never played
+  (0.55%): none in the first 25,000 frames bar 2, 17 in frames 25,000-30,000 (a boss with BGM 1, about 2%).
+- Not the handoff: `BBUST2_LOGLOST=1` (new, sound.cpp) logs a command sent before the board read the one before
+  it: none. Not the chip being full: at a lost hit the program's volume reads found ten or more silent voices.
+  The program got the command and never set the sample up (no write of its start address).
+- Nearly every lost hit comes 10-30 frames after commands 0x20A9 and 0x20C1 (both start sample 0x0E39E0; 0x20A9
+  also the gun buzz 0x21AA4F), but only 2-3% of hits in that window are lost. So it is the sound driver's own
+  rule for how many effects it plays at once in busy moments, most likely as on the cabinet. Left as it is; the
+  arcade videos can't settle it (they don't show how many hits were asked for).
+
+## Show crosshairs, and light-gun outputs for recoil (2026-12-04, from GitHub issue 4)
+
+Both from jackiebrown098's contribution (issue 4), rewritten here; their Apply-Patch script was not run and their
+bezel picture is not shipped.
+
+**Controls > Show crosshairs** (settings show_crosshairs, default on). Off, video.cpp skips the sight sprites:
+ctl 00700011 (one 2x2 tile), palette word 000D0000, graphic 3182A2/AA (blue, P3), B2/BA (red, P1), C2/CA
+(yellow, P2), two per player (normal and flashing). The contributor's list had only A2/AA/B2, which left player
+2's yellow sight; the six come from BBUST2_SPRITES dumps every 10 frames of a whole autoplay run (slots 128-147).
+Checked with --shot-every pictures, on and off, Enhanced and Original: only the sights go.
+
+**Controls > Light-gun outputs** (settings gun_outputs, default off): frontend/fe_gun_outputs.cpp, called from
+one_frame. MAME's network outputs on 127.0.0.1:8000 for Hook of the Reaper: mame_start = bbust2, pause, then
+MSOP_Pn_Recoil / Damage / Ammo / Life for P1-P3, mame_stop when turned off or on exit. The port is opened when
+the setting goes on and closed when it goes off; if it can't be opened (another program has it), it is tried
+again only after turning the setting off and on.
+- RAM per player (stride 0x60): life 0x19B74D (50 full), ammo 0x19B75F, game on when 0x1844F3 != 0. Player 3
+  at +0xC0 checked: its life drops and refills on an autoplay run like the others.
+- Shots. Ammo is 100 and stays 100 when the trigger is tapped; held, the game fires every 6 frames and ammo
+  dips to 99 for one frame per shot. The first shot of each press shows instead as 0x19B793 (+0x60 per player)
+  going 0 -> 1. The contributor watched only the ammo, so taps gave no recoil; now either counts.
+  The contributor's "reloaded: drop the waiting shot" rule cancelled every other held shot (the ammo bouncing
+  back to 100 looked like a reload) and is gone; pulses are 40 ms, at least 80 ms apart (GetTickCount64 ticks
+  in ~16 ms, and held fire is 100 ms).
+- Test (silent, windowed, a Python client on the port): autoplay taps, 89 pulses for each player; P1 holding
+  the trigger frames 3000-3600, a pulse every 0.10 s; setting off, the port never opens. Damage pulses and
+  life values arrive for all three. Trace: BBUST2_GUN_OUTPUT_TRACE.
+- Fingerprints unchanged (headless runs don't call it).

@@ -310,6 +310,35 @@ static bool read_picture(IWICImagingFactory* wic, const std::string& p, std::vec
     return ok;
 }
 
+// Sides: Bezel art (fe_d3d11.cpp): bezel.png (or .jpg) next to the game, premultiplied, so over black it can be
+// drawn as it is. nullptr if there is none. (After jackiebrown098's bezel patch, GitHub issue 4.)
+ID3D11ShaderResourceView* ui_d3d_load_bezel(void) {
+    ID3D11ShaderResourceView* view = nullptr;
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    IWICImagingFactory* wic = nullptr;
+    if (SUCCEEDED(CoCreateInstance(k_CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, k_IID_IWICImagingFactory, (void**)&wic))) {
+        for (const char* name : {"bezel.png", "bezel.jpg"}) {
+            const std::string p = fe_path(name);
+            std::vector<uint8_t> px;
+            int w = 0, h = 0;
+            if (GetFileAttributesA(p.c_str()) == INVALID_FILE_ATTRIBUTES || !read_picture(wic, p, px, w, h)) continue;
+            D3D11_TEXTURE2D_DESC td = {};
+            td.Width = (UINT)w; td.Height = (UINT)h; td.MipLevels = 1; td.ArraySize = 1; td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+            td.SampleDesc.Count = 1; td.Usage = D3D11_USAGE_IMMUTABLE; td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+            D3D11_SUBRESOURCE_DATA sd = {px.data(), (UINT)w * 4, 0};
+            ID3D11Texture2D* t = nullptr;
+            if (SUCCEEDED(d3d_dev()->CreateTexture2D(&td, &sd, &t))) d3d_dev()->CreateShaderResourceView(t, nullptr, &view);
+            rel(t);
+            fe_log(view ? "d3d11: bezel art %s (%dx%d)" : "d3d11: bezel art %s (%dx%d) could not be used", name, w, h);
+            if (view) break;
+        }
+        rel(wic);
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+    if (!view) fe_log("d3d11: no bezel.png next to the game; the sides stay black");
+    return view;
+}
+
 // A part of a picture (x, y, w, h), cut out.
 static std::vector<uint8_t> crop(const std::vector<uint8_t>& px, int pw, int x, int y, int w, int h) {
     std::vector<uint8_t> out((size_t)w * h * 4);

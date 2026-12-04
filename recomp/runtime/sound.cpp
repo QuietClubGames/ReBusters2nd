@@ -96,6 +96,8 @@ void dsp_update_to(uint64_t cycles) {
 }
 
 bool g_command_taken = false;      // the V53 has acknowledged the command interrupt (sound_inject_command)
+static bool g_latch_read = true;   // diagnostics (BBUST2_LOGLOST): the V53 has read the latch since the last command
+static uint32_t g_last_cmd;
 uint16_t g_replay_latch[2] = {};   // what the game has in the command latch during a netplay rollback
 
 void sound_comms_w(uint32_t offset, uint16_t data) {
@@ -110,8 +112,8 @@ uint16_t sound_comms_r(uint32_t offset) {
     switch (offset) {
     case 0x0: return sound_latch[0];
     case 0x2: return sound_latch[1];
-    case 0x4: return main_latch[0];
-    case 0x6: return main_latch[1];
+    case 0x4: g_latch_read = true; return main_latch[0];
+    case 0x6: g_latch_read = true; return main_latch[1];
     }
     return 0;
 }
@@ -340,6 +342,14 @@ extern "C" void sound_main_write(uint32_t pa, uint32_t v, uint32_t mask) {
             // Diagnostics (env BBUST2_SNDCMDS=file): every command the game gives the board, "frame latch".
             static FILE* cmdlog = [] { const char* e = getenv("BBUST2_SNDCMDS"); return e ? fopen(e, "w") : (FILE*)nullptr; }();
             if (cmdlog) { fprintf(cmdlog, "%u %04X%04X\n", hw_frame_number(), main_latch[0], main_latch[1]); fflush(cmdlog); }
+            {   // Diagnostics (env BBUST2_LOGLOST=1): a command sent before the board read the one before it
+                static const bool loglost = getenv("BBUST2_LOGLOST") != nullptr;
+                if (loglost && !g_latch_read)
+                    fprintf(stderr, "[lost %u] %08X overwritten by %04X%04X before the board read it\n",
+                            hw_frame_number(), g_last_cmd, main_latch[0], main_latch[1]);
+                g_latch_read = false;
+                g_last_cmd = (uint32_t)main_latch[0] << 16 | main_latch[1];
+            }
             if (main_latch[0] == 0x0109) g_ff_clears_seen++;          // (demos: fe_window.cpp's fast-forward)
             if (g_running) g_cpu.set_input_line(v53::V53A::LINE_IRQ5, true);
             if (netplay_active()) netplay_sound_command((uint32_t)main_latch[0] << 16 | main_latch[1]);

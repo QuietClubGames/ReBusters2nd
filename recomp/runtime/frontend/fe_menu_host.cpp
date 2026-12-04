@@ -40,8 +40,13 @@ static void apply(int save) {
     if (g_settings.pacing != g_applied_pacing) { video_set_pacing(g_settings.pacing); g_applied_pacing = g_settings.pacing; }
     g_aspect_mode = g_settings.aspect;
     g_gun_border = g_settings.gun_border;
+    g_hide_crosshairs = !g_settings.show_crosshairs;
     audio_out_set_device(g_settings.audio_device);     // (does nothing unless it changed)
-    if (!getenv("BBUST2_GUNSPK")) { static const int gain[3] = {0, 64, 256}; g_gun_speaker_gain = gain[g_settings.gun_speaker % 3]; }
+    {   // Music and Effects (Sound page): the same curve as Volume, out of 256
+        const int m = g_settings.music_volume, e = g_settings.effects_volume;
+        g_music_gain = m * m * 256 / 10000; g_effects_gain = e * e * 256 / 10000;
+    }
+    if (!getenv("BBUST2_GUNSPK")) { const int g = g_settings.gun_speaker; g_gun_speaker_gain = g * g * 256 / 10000; }   // (50: 64, 100: 256)
     g_blit_smooth = g_settings.filter == FILTER_SMOOTH;
     g_blit_scan = g_settings.filter == FILTER_SCANLINES ? 1.0f : 0.0f;
     g_blit_crt = g_settings.filter == FILTER_CRT ? 1 : g_settings.filter == FILTER_CRT_CURVED ? 2 : 0;

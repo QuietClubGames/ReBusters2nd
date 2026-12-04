@@ -1,5 +1,19 @@
 # ReBusters 2nd release notes
 
+## 0.1.8
+
+- **Separate volumes for music and sound effects** (Sound page: Music, Effects), as asked for in issue 1. The
+  gun speaker is now a slider too (50% is the usual level, 100% the old Full).
+- **Picture > Sides:** what fills the space beside the picture on a wide screen: Black, a blurred copy of the
+  picture, or your own bezel art (put a `bezel.png` in the game folder).
+- **Controls > Show crosshairs:** turn the game's aiming sights off, for real light guns.
+- **Controls > Light-gun outputs** (off unless you turn it on): recoil, damage, ammo and life for all three
+  players, sent to Hook of the Reaper the way MAME does, so guns with recoil kick on every shot. *(Experimental.)*
+- Thanks to jackiebrown098 (issue 4) for the light-gun outputs, bezel and crosshair work.
+
+Same install as before: download `ReBusters2nd-Setup.zip`, run `Setup.exe` and install into the same folder.
+Your settings, controls, save memory and save states are kept.
+
 ## 0.1.7
 
 - **A new menu look, Tabs, is now the default.** The sections are tabs along a purple band across the top:

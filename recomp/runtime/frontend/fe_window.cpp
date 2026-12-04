@@ -755,6 +755,7 @@ static void one_frame(const uint32_t* rgb, int w, int h) {
     pad_poll();
     menu_host_frame(dt);
     slots_frame();
+    gun_outputs_frame(ui_menu_wants_pause() || g_bg_paused || g_in_sizemove);
     LARGE_INTEGER t_draw, t_drawn;
     QueryPerformanceCounter(&t_draw);
     present(rgb, w, h);

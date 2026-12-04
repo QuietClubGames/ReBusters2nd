@@ -101,6 +101,15 @@ static void release_views() {
     tex_w = tex_h = scratch_w = scratch_h = 0;
 }
 
+static ID3D11RasterizerState* clip_rs;        // Sides: drawing only beside the picture (scissor on)
+static ID3D11ShaderResourceView* bezel_srv;   // Sides: Bezel art, loaded the first time it's wanted
+static int bezel_tried;
+static ID3D11Texture2D* sides_tex;            // Sides: Blurred picture, the picture shrunk to a few pixels first
+static ID3D11RenderTargetView* sides_rtv;
+static ID3D11ShaderResourceView* sides_srv;
+static float g_texel_scale = 1.0f;            // the blur's reach: 1 = the menu backdrop's
+static const D3D11_RECT* g_clip;              // draw_picture: only inside these rectangles, if set
+static int g_nclip;
 static ID3D11Texture2D* white_tex;            // the light-gun border's colour (draw_gun_border)
 static ID3D11ShaderResourceView* white_srv;
 static void release_all() {
@@ -112,6 +121,8 @@ static void release_all() {
     ui_d3d_release();
     rel(blit_cb); rel(ps); rel(vs);
     rel(white_srv); rel(white_tex);
+    rel(clip_rs); rel(bezel_srv); bezel_tried = 0;
+    rel(sides_srv); rel(sides_rtv); rel(sides_tex);
     if (swap) { swap->SetFullscreenState(FALSE, nullptr); rel(swap); }   // never release it full screen
     if (ctx) { ctx->ClearState(); ctx->Flush(); }
     rel(ctx); rel(dev);
@@ -383,7 +394,7 @@ static void draw_picture(ID3D11ShaderResourceView* picture, bool linear, int px,
         float* f = (float*)m.pData;
         // scanlines: one dark gap per pair of the 448 lines (the 224-line look of an arcade monitor)
         f[0] = g_blit_dim; f[1] = g_blit_blur; f[2] = g_blit_scan; f[3] = 224.0f;
-        f[4] = 1.0f / 512.0f; f[5] = 1.0f / 448.0f;
+        f[4] = g_texel_scale / 512.0f; f[5] = g_texel_scale / 448.0f;
         f[6] = (float)g_blit_crt; f[7] = 0;
         ctx->Unmap(blit_cb, 0);
     }
@@ -401,7 +412,12 @@ static void draw_picture(ID3D11ShaderResourceView* picture, bool linear, int px,
     ID3D11SamplerState* smps[2] = {(linear || g_blit_smooth) ? samp_linear : samp, samp_linear};
     ctx->PSSetSamplers(0, 2, smps);
     ctx->PSSetConstantBuffers(0, 1, &blit_cb);
-    ctx->Draw(3, 0);
+    if (g_nclip && clip_rs) {
+        ctx->RSSetState(clip_rs);
+        for (int i = 0; i < g_nclip; i++)
+            if (g_clip[i].right > g_clip[i].left && g_clip[i].bottom > g_clip[i].top) { ctx->RSSetScissorRects(1, &g_clip[i]); ctx->Draw(3, 0); }
+        ctx->RSSetState(nullptr);
+    } else ctx->Draw(3, 0);
     ID3D11ShaderResourceView* none = nullptr;
     ctx->PSSetShaderResources(0, 1, &none);
 }
@@ -425,6 +441,55 @@ static void draw_gun_border(int px, int py, int pw, int ph, int b) {
     draw_picture(white_srv, false, x0, py, b, ph);        // left
     draw_picture(white_srv, false, px + pw, py, b, ph);   // right
     g_blit_dim = dim; g_blit_blur = blur; g_blit_scan = scan;
+}
+
+// Picture > Sides: what fills the screen beside a 4:3 picture (px, py, pw, ph). Blurred picture (as ReFury's widescreen
+// sides): the picture stretched over the whole screen, darkened and blurred; Bezel art: bezel.png stretched over the
+// screen (after jackiebrown098's patch, GitHub issue 4). Either is drawn only beside the picture, never over it, so
+// aiming is untouched.
+static void draw_sides(ID3D11ShaderResourceView* picture, int px, int py, int pw, int ph) {
+    const int mode = g_settings.sides;
+    if (!mode || pw <= 0 || ph <= 0 || (px <= 0 && py <= 0 && px + pw >= buf_w && py + ph >= buf_h)) return;
+    if (mode == 2) {
+        if (!bezel_tried) { bezel_tried = 1; bezel_srv = ui_d3d_load_bezel(); }
+        picture = bezel_srv;
+    }
+    if (!picture) return;
+    if (mode == 1) {
+        // shrink the picture to 32 x 28 (each pixel the average of its part), then blur that over the sides: smooth
+        // light and colour from the screen rather than a pattern
+        if (!sides_tex) {
+            D3D11_TEXTURE2D_DESC td = {};
+            td.Width = 32; td.Height = 28; td.MipLevels = 1; td.ArraySize = 1; td.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+            td.SampleDesc.Count = 1; td.Usage = D3D11_USAGE_DEFAULT; td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+            if (FAILED(dev->CreateTexture2D(&td, nullptr, &sides_tex)) || FAILED(dev->CreateRenderTargetView(sides_tex, nullptr, &sides_rtv)) ||
+                FAILED(dev->CreateShaderResourceView(sides_tex, nullptr, &sides_srv))) { rel(sides_srv); rel(sides_rtv); rel(sides_tex); return; }
+        }
+        const float dim = g_blit_dim, blur = g_blit_blur, scan = g_blit_scan;
+        const int crt = g_blit_crt;
+        ID3D11RenderTargetView* keep_rtv = rtv;
+        rtv = sides_rtv;
+        g_blit_dim = 0; g_blit_blur = 1; g_blit_scan = 0; g_blit_crt = 0; g_texel_scale = 4.0f;   // (taps 10 pixels apart)
+        draw_picture(picture, true, 0, 0, 32, 28);
+        rtv = keep_rtv; g_texel_scale = 1.0f;
+        g_blit_dim = dim; g_blit_blur = blur; g_blit_scan = scan; g_blit_crt = crt;
+        ctx->OMSetRenderTargets(1, &rtv, nullptr);
+        picture = sides_srv;
+    }
+    if (!clip_rs) {
+        D3D11_RASTERIZER_DESC rd = {};
+        rd.FillMode = D3D11_FILL_SOLID; rd.CullMode = D3D11_CULL_NONE; rd.DepthClipEnable = TRUE; rd.ScissorEnable = TRUE;
+        if (FAILED(dev->CreateRasterizerState(&rd, &clip_rs))) return;
+    }
+    const D3D11_RECT clip[4] = {{0, 0, px, buf_h}, {px + pw, 0, buf_w, buf_h}, {px, 0, px + pw, py}, {px, py + ph, px + pw, buf_h}};
+    const float dim = g_blit_dim, blur = g_blit_blur, scan = g_blit_scan;
+    const int crt = g_blit_crt;
+    g_blit_dim = mode == 1 ? 0.45f : 0; g_blit_blur = mode == 1 ? 1.0f : 0;   // (ReFury darkens by 0.7: too near black here) g_blit_scan = 0; g_blit_crt = 0;
+    g_texel_scale = mode == 1 ? 6.4f : 1.0f;        // (the shrunk picture: one of its pixels per tap)
+    g_clip = clip; g_nclip = 4;
+    draw_picture(picture, true, 0, 0, buf_w, buf_h);
+    g_nclip = 0; g_clip = nullptr; g_texel_scale = 1.0f;
+    g_blit_dim = dim; g_blit_blur = blur; g_blit_scan = scan; g_blit_crt = crt;
 }
 
 // Save states (fe_slots.cpp): the picture of the frame being saved, before the menu or a screen filter goes on it.
@@ -517,6 +582,19 @@ int d3d_present(const uint32_t* rgb, int w, int h) {
             draw_preview(scratch_srv, true, pw, ph);
             draw_picture(scratch_srv, true, px, py, pw, ph);
         }
+    }
+    if (g_settings.sides && g_aspect_mode != ASPECT_STRETCH) {     // Picture > Sides
+        ID3D11ShaderResourceView* pic = srv;
+        if (hd && g_settings.sides == 1) {      // (the high-resolution picture: copied out to blur it)
+            pic = nullptr;
+            if (ensure_texture(scratch, scratch_srv, scratch_w, scratch_h, pw, ph, false)) {
+                D3D11_BOX box = {(UINT)px, (UINT)py, 0, (UINT)(px + pw), (UINT)(py + ph), 1};
+                ctx->OMSetRenderTargets(0, nullptr, nullptr);
+                ctx->CopySubresourceRegion(scratch, 0, 0, 0, 0, back_tex, 0, &box);
+                pic = scratch_srv;
+            }
+        }
+        draw_sides(pic, px, py, pw, ph);
     }
     if (const int b = gun_border_px(buf_h)) draw_gun_border(px, py, pw, ph, b);
     ctx->OMSetRenderTargets(1, &rtv, nullptr);

@@ -16,7 +16,10 @@ void settings_defaults(Settings* s) {
     s->enhanced = 1;
     s->wide_2d = 1;
     s->volume = 100;
-    s->gun_speaker = 1;            // quiet: see l7a1045.cpp, k_out_mix
+    s->music_volume = 100;
+    s->show_crosshairs = 1;
+    s->effects_volume = 100;
+    s->gun_speaker = 50;           // the old "Quiet": see l7a1045.cpp, k_out_mix
     s->bg_sound = 1;               // as before: the sound carries on behind other windows
     s->bg_pause = 0;               // off: the owner doesn't want the game stopping by itself (System page to turn on)
     s->menu_mouse = 1;             // on (owner, 2026-12-04): the players hold a mouse or a gun
@@ -48,6 +51,9 @@ static const struct { const char* key; size_t ofs; int lo, hi; } k_fields[] = {
     {"display_mode", offsetof(Settings, display_mode), 0, 2},
     {"window_size", offsetof(Settings, window_size), 0, 5},
     {"monitor", offsetof(Settings, monitor), 0, 16},
+    {"sides", offsetof(Settings, sides), 0, 2},
+    {"show_crosshairs", offsetof(Settings, show_crosshairs), 0, 1},
+    {"gun_outputs", offsetof(Settings, gun_outputs), 0, 1},
     {"picture_shape", offsetof(Settings, aspect), 0, 2},     // (3, widescreen, not offered for this game)
     {"widescreen_hud_edges", offsetof(Settings, hud_edges), 0, 1},
     {"widescreen_2d", offsetof(Settings, wide_2d), 0, 1},
@@ -58,8 +64,10 @@ static const struct { const char* key; size_t ofs; int lo, hi; } k_fields[] = {
     {"graphics_card", offsetof(Settings, gpu), 0, 16},
     {"show_fps", offsetof(Settings, show_fps), 0, 1},
     {"volume", offsetof(Settings, volume), 0, 100},
+    {"music_volume", offsetof(Settings, music_volume), 0, 100},
+    {"effects_volume", offsetof(Settings, effects_volume), 0, 100},
     {"mute", offsetof(Settings, mute), 0, 1},
-    {"gun_speaker", offsetof(Settings, gun_speaker), 0, 2},
+    {"gun_speaker_volume", offsetof(Settings, gun_speaker), 0, 100},   // (was "gun_speaker": Off / Quiet / Full, see settings_set)
     {"sound_in_background", offsetof(Settings, bg_sound), 0, 1},
     {"pause_in_background", offsetof(Settings, bg_pause), 0, 1},
     {"pause_menu_style", offsetof(Settings, menu_style), 0, 2},   // (was "menu_style": renamed so earlier installs start on Tabs once)
@@ -123,6 +131,8 @@ int settings_set(Settings* s, const char* kv) {
         return 1;
     }
     if (sscanf(kv, " %63[^= ] = %d", key, &v) != 2) return 0;
+    // Gun speaker was a choice (0 Off, 1 Quiet, 2 Full) before it became a slider: the same levels on the slider
+    if (!strcmp(key, "gun_speaker")) { static const int k_old[3] = {0, 50, 100}; s->gun_speaker = k_old[v < 0 ? 0 : v > 2 ? 2 : v]; return 1; }
     return set_field(s, key, v);
 }
 

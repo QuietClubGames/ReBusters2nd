@@ -61,7 +61,7 @@ An unofficial PC version of SNK and ADK's 1998 Hyper Neo Geo 64 light-gun shoote
 |---|---|
 | **No light gun needed** | The mouse is your gun: point and click to fire, right-click to reload, middle-click for a bomb. |
 | **Up to three players** | Each player can have their own mouse, controller or set of keys. With "one mouse per player", each mouse's first click claims the next gun. |
-| **PC light guns** | Sinden, GUN4IR and the like point straight at the screen, with a white-border option for Sinden. *(Experimental.)* |
+| **PC light guns** | Sinden, GUN4IR and the like point straight at the screen, with a white-border option for Sinden, the sights can be hidden, and guns with recoil can kick on every shot (through Hook of the Reaper). *(Experimental.)* |
 | **Controllers** | **Most pads work**: Xbox, PlayStation, Switch, 8BitDo, arcade sticks and other USB pads (through SDL), for all three players, with the buttons named as on your pad. The stick aims faster the further you push it, two ready-made layouts, full remapping. |
 | **Sharper 3D** | The 3D is redrawn on your graphics card at your screen's resolution. Or keep the original picture (F9 switches). |
 | **Your screen, your way** | Window, borderless or exclusive full screen; 4:3, stretched or pixel-perfect scaling; sharp, smooth, scanlines, or the look of an arcade monitor (**CRT**, flat or curved). |
@@ -157,6 +157,17 @@ how far a sight moves per mouse movement.
 Sinden, GUN4IR and other PC light guns act as mice that point straight at the screen, so they work like the
 mouse above. For a **Sinden**, turn on **Display → Light-gun border**: a white frame round the picture,
 which the gun needs to find the screen. The picture shrinks to fit inside it, so nothing is covered.
+
+**Hide the sights:** with a real light gun you aim with the gun itself, so the game's coloured aiming sights
+can be turned off: **Controls → Show crosshairs**. Only the sights go; aiming works the same.
+
+**Recoil and rumble:** turn on **Controls → Light-gun outputs** and ReBusters 2nd tells
+[Hook of the Reaper](https://github.com/Fusion-Lightguns/Hook-Of-The-Reaper) when each player fires, is hurt, and how much
+ammo and life they have, the same way MAME does (its "network" outputs, on this PC only, port 8000). Hook of
+the Reaper then fires the gun's solenoid or rumble on every shot, tapped or held. It needs a game file for
+`bbust2`: the one jackiebrown098 posted in [issue 4](https://github.com/QuietClubGames/ReBusters2nd/issues/4)
+works for players 1 and 2 (add P3 the same way for a third gun). The outputs are `MSOP_P1_Recoil`, `MSOP_P1_Damage`, `MSOP_P1_Ammo` and `MSOP_P1_Life`, and the same for
+P2 and P3. Leave the setting off if you don't use it.
 
 ### Controllers
 
@@ -263,9 +274,9 @@ the Sound page; the System page; the Quit box.*
 |---|---|
 | **Resume** | Straight back to the game |
 | **Save states** | Eight slots with pictures and dates: Enter (A) load, F5 (X) save here, Delete (Y) delete. Saving over a filled slot replaces it at once; deleting asks for a second press |
-| **Picture** | Window / borderless / exclusive full screen, window size, monitor, picture shape (4:3, stretch, whole-number), enhanced or original graphics, quality, screen filter (sharp, smooth, scanlines, CRT, CRT curved, with a preview card showing the paused game close up through it), frame pacing, graphics card, light-gun border, frame-rate counter |
-| **Sound** | Volume, gun speaker (off, quiet, full: the sounds the cabinet played from a small speaker inside each gun, such as the buzz while firing and the reload click), mute, sound in the background (on / off), sound output (Automatic or any of the PC's speakers, headphones, TVs) |
-| **Controls** | Mice (one player, or one per player), mouse speed, controller schemes, keys and buttons for each player, sticks, stick speed, dead zone, restore defaults |
+| **Picture** | Window / borderless / exclusive full screen, window size, monitor, picture shape (4:3, stretch, whole-number), sides (what fills the screen beside the 4:3 picture: black, a dark blurred copy of the game, or bezel art of your own), enhanced or original graphics, quality, screen filter (sharp, smooth, scanlines, CRT, CRT curved, with a preview card showing the paused game close up through it), frame pacing, graphics card, light-gun border, frame-rate counter |
+| **Sound** | Volume, Music and Effects (each against the other, so you can turn the music down under the gunfire), gun speaker (a slider for the sounds the cabinet played from a small speaker inside each gun, such as the buzz while firing and the reload click; 50% is its usual level), mute, sound in the background (on / off), sound output (Automatic or any of the PC's speakers, headphones, TVs) |
+| **Controls** | Mice (one player, or one per player), mouse speed, show crosshairs, light-gun outputs, controller schemes, keys and buttons for each player, sticks, stick speed, dead zone, restore defaults |
 | **System** | The arcade's settings (below), the BIOS region, the arcade's operator menu, pause in the background (off unless you turn it on), Menu style (Tabs, Two steps or Quick), Menu mouse |
 | **Online** | Experimental. Host a game, join one by address, input delay, this PC's address, leave |
 | **Quit** | A small box: back to the game, restart the game, or quit to the desktop |
@@ -368,6 +379,7 @@ game, your controls to the other player.
 | `nvram.bin` | The arcade's own save memory: operator settings and high scores |
 | `saves\` | Your save states (`slot1.state` ... `slot8.state`, and `undo.state` for undoing a load). Save states from an older version of the game can't be loaded |
 | `menu_art.bmp`, `menu_logo.bmp` | The title screen and its logo, made from your ROMs: the logo is drawn faint behind the menu's settings (in the strip on the left with the older menu styles). Put your own `menu_art.png` next to them to use that instead |
+| `bezel.png` | Yours to add, if you like: a picture (any size, transparent parts allowed) shown beside the game with **Picture > Sides: Bezel art**. It is drawn only outside the game's picture, so it never covers the play or moves the aim |
 | `bbust2.log` | What happened in the last run. `bbust2.old.log` is the run before |
 | `setup.log` | What Setup did |
 | `SDL2.dll`, `gamecontrollerdb.txt` | Controller support. A newer `gamecontrollerdb.txt` from SDL_GameControllerDB can replace this one |
@@ -476,6 +488,11 @@ driver (the hardware code is ported from it), [N64Recomp](https://github.com/N64
 [SDL](https://www.libsdl.org/) and [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) for controllers,
 [ReBuriki](https://github.com/QuietClubGames/ReBuriki) and [ReLayer](https://github.com/QuietClubGames/ReLayer).
 Licences: [LICENSE.md](LICENSE.md).
+
+**Thanks to [jackiebrown098](https://github.com/jackiebrown098)** for contributing light-gun outputs (recoil, damage,
+ammo and life for Hook of the Reaper and Retro Shooter RS3 Reaper guns), bezel artwork support and a crosshair option,
+tested on a real cabinet ([issue 4](https://github.com/QuietClubGames/ReBusters2nd/issues/4)), and to everyone who
+has reported problems and suggested improvements on the issues page.
 
 <sub>A fan project, not affiliated with or endorsed by SNK or ADK. Beast Busters and Hyper Neo Geo 64 are
 trademarks of their owners.</sub>

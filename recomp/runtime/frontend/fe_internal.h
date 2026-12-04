@@ -46,7 +46,9 @@ static inline void crt_warp(float* x, float* y) {
 }
 extern int g_aspect_mode;                            // ASPECT_*
 extern int g_gun_border;                             // settings.gun_border
-extern int g_gun_speaker_gain;                       // l7a1045.cpp: the gun speakers in the PC mix, of 256 (settings.gun_speaker)
+extern int g_hide_crosshairs;                        // video.cpp: settings.show_crosshairs off
+extern int g_music_gain, g_effects_gain;            // l7a1045.cpp: the music's and the effects' share, of 256 (Sound page)
+extern int g_gun_speaker_gain;                       // l7a1045.cpp: the gun speakers in the PC mix, of 256 (settings.gun_speaker, 0-100)
 
 // The light-gun border's width in a ch-tall client area (0 when off). Sinden's software looks for a white frame
 // round the picture to work out where the screen is; its makers suggest a few percent of the screen's height.
@@ -91,6 +93,7 @@ void ui_d3d_render(int w, int h);
 // The filter preview card (uip_preview): the size in pixels the menu drew it at last frame (0 x 0 when it
 // didn't), and the picture made for it (fe_d3d11.cpp, before the overlay is drawn).
 void ui_d3d_preview_size(int* w, int* h);
+ID3D11ShaderResourceView* ui_d3d_load_bezel(void);  // Sides: Bezel art (bezel.png next to the game), or nullptr
 ID3D11ShaderResourceView* d3d_preview_srv(void);
 void ui_d3d_release(void);
 int  ui_d3d_failed(void);
@@ -182,6 +185,7 @@ extern bool g_no_save;                     // tests: don't write settings.ini / 
 enum { NUM_SLOTS = 8 };
 void slots_init(void);
 void slots_frame(void);                     // once per displayed frame: what the last save or load did
+void gun_outputs_frame(bool paused);       // once per displayed frame: light-gun outputs (fe_gun_outputs.cpp)
 bool slots_picture_wanted(void);            // the presenter hands the next frame drawn to slots_take_picture
 void slots_take_picture(const uint8_t* bgra, int pitch, int w, int h, float aspect);
 int  slots_allowed(void);                   // not during online play

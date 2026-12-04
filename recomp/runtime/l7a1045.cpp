@@ -126,11 +126,21 @@ struct OutMix { int16_t l, r; };       // gain out of 256 into the stereo pair
 static constexpr OutMix k_out_mix[8] = {
     {0, 0}, {0, 0}, {230, 90}, {0, 0}, {0, 0}, {0, 0}, {90, 230}, {170, 170},
 };
-// How loud the gun speakers are in the PC mix, out of 256: menu Audio, Gun speaker (settings.gun_speaker: Off 0,
-// Quiet 64, Full 256; set by fe_menu_host.cpp). On the cabinet they are small speakers in the gun handles, heard
+// How loud the gun speakers are in the PC mix, out of 256: Sound > Gun speaker, a slider (settings.gun_speaker 0-100,
+// on the menus' curve: 50% is 64, the old "Quiet"; 100% is 256, the old "Full"; set by fe_menu_host.cpp). On the cabinet they are small speakers in the gun handles, heard
 // only close up: they play a loud looping buzz for as long as the trigger is held (sample 0x21AA4F), which at
 // full level is about as loud as the whole main mix, so the default is Quiet. Env BBUST2_GUNSPK=0..256 overrides.
 int g_gun_speaker_gain = getenv("BBUST2_GUNSPK") ? atoi(getenv("BBUST2_GUNSPK")) : 64;
+// Music and Effects (Sound page): the board plays both on the same 32 voices, given out as they come free, so a
+// voice is told apart by the sample it plays. Every sample a song plays (each song alone, BBUST2_SND_INJECT with
+// BBUST2_SND_NOGAME, sample starts from BBUST2_LOGKEY) is in k_music_samples; anything else is an effect. Some
+// songs play battle noises themselves (stage 1's gunfire bursts): those count as music, as they are part of
+// the song. Out of 256; with both at 256 the output is exactly as before. NOTES.md, "Music and Effects volume".
+#include "l7a_music_samples.h"
+int g_music_gain = 256, g_effects_gain = 256;
+static bool is_music_sample(uint32_t start) {
+    return std::binary_search(std::begin(k_music_samples), std::end(k_music_samples), start);
+}
 uint64_t g_l7a_send_samples[8];         // diagnostics: samples sent to each individual output
 uint64_t g_l7a_keyons[32];              // diagnostics: key-ons per voice (which voices the music uses)
 
@@ -157,6 +167,7 @@ void L7A1045::generate(int32_t* out, int count) {
         if (solo && (vptr->start < solo_lo || vptr->start > solo_hi)) out = sink;
         const uint32_t start = vptr->start, end = vptr->end, step = vptr->step;
         uint32_t pos = vptr->pos, frac = vptr->frac;
+        const int gain = is_music_sample(start) ? g_music_gain : g_effects_gain;   // (Music / Effects, of 256)
         for (int j = 0; j < count; j++) {
             const uint32_t previous_address = start + pos;
             const uint32_t advance = frac >> 12;
@@ -193,16 +204,17 @@ void L7A1045::generate(int32_t* out, int count) {
             vptr->b += (int32_t)((vptr->flt_freq * h) >> 15);
             vptr->l += (int32_t)((int64_t(vptr->flt_freq) * vptr->b) >> 15);
 
-            const int64_t fout = vptr->l;
+            const int64_t raw = vptr->l;                // (the gun speakers have their own slider: not Music / Effects)
+            const int64_t fout = gain >= 256 ? raw : (raw * gain) >> 8;
             out[j * 2 + 0] += (int32_t)((fout * (int64_t)(uint64_t(vptr->l_volume) * uint64_t(vptr->env_volume))) >> 24);
             out[j * 2 + 1] += (int32_t)((fout * (int64_t)(uint64_t(vptr->r_volume) * uint64_t(vptr->env_volume))) >> 24);
             if (vptr->send_level > 0) {
                 const int dest = vptr->send_dest & 0xf;
                 if (sends_file && dest == 0xf && out != sink)
-                    sends[j][vptr->send_dest >> 4] += (float)((fout * (int64_t)(uint64_t(vptr->send_level) * uint64_t(vptr->env_volume))) >> 24);
+                    sends[j][vptr->send_dest >> 4] += (float)((raw * (int64_t)(uint64_t(vptr->send_level) * uint64_t(vptr->env_volume))) >> 24);
                 if (dest < 8) {
                     const int o = k_channel_remap[dest];
-                    const int64_t send = ((fout * (int64_t)(uint64_t(vptr->send_level) * uint64_t(vptr->env_volume))) >> 24) * g_gun_speaker_gain >> 8;
+                    const int64_t send = ((raw * (int64_t)(uint64_t(vptr->send_level) * uint64_t(vptr->env_volume))) >> 24) * g_gun_speaker_gain >> 8;
                     out[j * 2 + 0] += (int32_t)((send * k_out_mix[o].l) >> 8);
                     out[j * 2 + 1] += (int32_t)((send * k_out_mix[o].r) >> 8);
                     if (send) g_l7a_send_samples[o]++;

@@ -36,6 +36,7 @@ void video_set_wide_factor(float k);     // hd3d.cpp
 float video_wide_factor(void);           // hd3d.cpp: how many times wider than 4:3 the picture is shown
 extern uint16_t g_color_buffer_3d[512 * 512];
 
+int g_hide_crosshairs;           // (video.h; outside the unnamed namespace below)
 namespace {
 
 typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef int16_t s16; typedef int32_t s32;
@@ -666,6 +667,15 @@ void draw_sprites_buffer(int hud_shift = 0) {
         const u32 zoomx = (s[1] & 0x0000ffff) >> 0;
         const u8 zoom_shift = ((m_spriteregs[0] >> 27) & 1) ? 4 : 8;
         if (!zoomx || !zoomy || (zsort && zval == 0)) { currentsprite = nextsprite; continue; }
+        // Controls > Show crosshairs off: the players' aiming sights are left out. Only the sprites with the
+        // sights' own settings (found by jackiebrown098, GitHub issue 4: one tile, this size and palette, one of
+        // six graphics: two per player, 3182A2/AA, B2/BA, C2/CA, every value a whole autoplay run shows); sprite RAM
+        // and the guns' positions are untouched, so the game and aiming are unchanged.
+        if (g_hide_crosshairs && s[2] == 0x00700011u && s[3] == 0x000D0000u &&
+            s[4] - 0x003182A2u <= 0x28u && ((s[4] - 0x003182A2u) & 7u) == 0) {
+            currentsprite = nextsprite;
+            continue;
+        }
         // the menu's logo picture: only the title logo's sprites (#128-130 and #135-137; #131-134 are the building
         // behind it, a quarter each)
         if (g_logo_only && (currentsprite < 128 || currentsprite > 137 || (currentsprite >= 131 && currentsprite <= 134))) {
