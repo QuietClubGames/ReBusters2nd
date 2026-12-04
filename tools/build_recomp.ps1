@@ -72,7 +72,14 @@ try {
 
     $objs = $files | ForEach-Object { & $objOf $_ }
     # d3d11/dxgi: presentation; ole32: menu art (WIC). The shader compiler (d3dcompiler_47.dll) is loaded at run time.
-    & clang++ $objs -o bbust2.exe -luser32 -lgdi32 -lwinmm -ld3d11 -ldxgi -lole32 -lws2_32 -lshell32
+    & clang++ $objs -o bbust2.exe -luser32 -lgdi32 -lwinmm -ld3d11 -ldxgi -lole32 -lws2_32 -lshell32 -ladvapi32
     if ($LASTEXITCODE) { throw "link failed" }
+    # Controller support next to the exe, as Setup installs it (the game loads SDL2.dll at start; without it,
+    # Xbox controllers only). These copies are ignored by git; the real ones are in tools\install\sdl.
+    foreach ($f in 'SDL2.dll', 'gamecontrollerdb.txt') {
+        if (-not (Test-Path $f) -or (Get-FileHash $f).Hash -ne (Get-FileHash "$root\tools\install\sdl\$f").Hash) {
+            try { Copy-Item "$root\tools\install\sdl\$f" $f -Force } catch { "  $f not copied (in use?): $_" }
+        }
+    }
     "built recomp\bbust2.exe"
 } finally { Pop-Location }

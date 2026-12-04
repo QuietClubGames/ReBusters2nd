@@ -14,6 +14,8 @@
 #include <cstdlib>
 #include <cstring>
 
+bool video_picture_has_3d(void);   // video.cpp: false when this frame's picture was made without its 3D
+
 static ID3D11Device* dev;
 static ID3D11DeviceContext* ctx;
 static IDXGISwapChain1* swap;
@@ -428,7 +430,8 @@ int d3d_present(const uint32_t* rgb, int w, int h) {
 
     // the high-resolution renderer, if one is plugged in and wanted
     bool hd = false;
-    if (g_hd_draw && g_settings.enhanced && pw > 0 && ph > 0) {
+    // (also, with Original graphics, for a frame whose picture was made without the 3D: see video.cpp)
+    if (g_hd_draw && (g_settings.enhanced || !video_picture_has_3d()) && pw > 0 && ph > 0) {
         int hx = px, hy = py, hw = pw, hh = ph;
         if (g_aspect_mode == ASPECT_WIDE) picture_rect_wide(buf_w, buf_h, &hx, &hy, &hw, &hh);
         hd = g_hd_draw(rtv, hx, hy, hw, hh);

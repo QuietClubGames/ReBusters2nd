@@ -67,6 +67,8 @@ recomp/*/
 recomp/*.txt
 recomp/*.nvram
 recomp/*.toml.bak
+# controller support copied next to the dev build (the real ones are in tools/install/sdl)
+recomp/SDL2.dll
 dist/
 
 # pictures made from the ROMs in tests (never commit)

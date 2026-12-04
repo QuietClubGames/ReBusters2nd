@@ -26,8 +26,8 @@ void settings_defaults(Settings* s) {
 }
 
 int settings_quality_scale(int q) {
-    static const int k[] = {0, 2, 3, 4, 6, 8};
-    return q >= 0 && q < 6 ? k[q] : 0;
+    static const int k[] = {0, 2, 3, 4, 6, 8, 1};
+    return q >= 0 && q < 7 ? k[q] : 0;
 }
 
 const char* settings_region_bios(int region) {
@@ -47,7 +47,7 @@ static const struct { const char* key; size_t ofs; int lo, hi; } k_fields[] = {
     {"widescreen_hud_edges", offsetof(Settings, hud_edges), 0, 1},
     {"widescreen_2d", offsetof(Settings, wide_2d), 0, 1},
     {"enhanced_graphics", offsetof(Settings, enhanced), 0, 1},
-    {"quality", offsetof(Settings, quality), 0, 5},
+    {"quality", offsetof(Settings, quality), 0, 6},
     {"screen_filter", offsetof(Settings, filter), 0, 4},
     {"frame_pacing", offsetof(Settings, pacing), 0, 1},
     {"graphics_card", offsetof(Settings, gpu), 0, 16},

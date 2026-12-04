@@ -1,5 +1,30 @@
 # ReBusters 2nd release notes
 
+## 0.1.4
+
+- **Most controllers work now, not only Xbox pads:** PlayStation (DualShock 4, DualSense and older), Switch Pro
+  and Joy-Cons, 8BitDo pads, arcade sticks and generic USB pads. The game reads them through SDL and its
+  community list of thousands of controllers, so their buttons land in the right places. A pad that isn't on
+  the list becomes a controller the first time you press one of its buttons; set it up on the Controls page.
+- **Buttons are named as on your pad:** Cross, Circle, Square and Triangle (in their colours), L1 / R2 and
+  Options on a PlayStation pad; B, A, ZL, ZR, − and + on a Switch pad. The menu shows each controller by its
+  name. On a Switch pad, A (the right button) chooses in the menu and B goes back, as on the Switch.
+- The ready-made layouts go by position, so fire, reload and bomb sit in the same place on every pad. Your
+  saved controls stay as they were.
+- **Enhanced graphics on weaker PCs (Steam Deck, older laptops):** a new **Low** quality (Display page) draws
+  the 3D at the arcade's own resolution without edge smoothing, and **Auto** now really steps down by itself
+  (less edge smoothing, then a lower resolution) when your graphics card can't keep full speed. Enhanced mode
+  also no longer draws the 3D a second time, the old way, in the background. The log notes the speed every
+  10 seconds, to help with reports of a slow game.
+- **Choosing a graphics card takes effect straight away** (Display page, for PCs with more than one), instead
+  of after restarting the game. If the chosen card can't be used, the game stays on the one before and says so.
+
+Same install as before: download `ReBusters2nd-Setup.zip`, run `Setup.exe` and install into the same folder.
+Your settings, controls and save memory are kept. Setup puts two new files next to the game, `SDL2.dll` and
+`gamecontrollerdb.txt`.
+
+> Not yet tried with real PlayStation, Switch or other non-Xbox pads (none were at hand). Reports are welcome.
+
 ## 0.1.3
 
 - **The game window has its own icon:** the title bar, the taskbar and Alt+Tab now show the game's icon (made

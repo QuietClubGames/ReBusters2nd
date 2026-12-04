@@ -498,5 +498,88 @@ A static recompilation of Beast Busters: Second Nightmare (SNK / ADK, 1998, Hype
   with, not the chip. **Decision: no echo built**; measuring the chip's own delay needs a line-level
   recording of a real board. `BBUST2_SND_NOGAME` and `BBUST2_SENDS` stay as test switches.
 
+## Most controllers through SDL2 (2026-12-01, 0.1.4)
+
+The owner asked for broader controller support "like SDL2" (until now XInput only: Xbox-style pads).
+- Taken from ReFury 0.1.4 (`D:\Fatal Fury Wild Ambition`, commit 8e36213), which did the same that day:
+  `tools/install/sdl/` holds `SDL2.dll` (SDL 2.30.10, the official `SDL2-2.30.10-win32-x64.zip` from
+  github.com/libsdl-org/SDL/releases; file version 2.30.10.0, md5 c94f13b9...), `gamecontrollerdb.txt`
+  (github.com/mdqinc/SDL_GameControllerDB at 9d63598d, 2026-11-14; 586 Windows entries taken in) and
+  `README-SDL.txt`, the same files as ReFury, ReBuriki and ReSho 64 (copied from ReFury, not downloaded again).
+  Licences (zlib) in `licenses/`, listed in LICENSE.md. `make_package.py` ships the folder in the source;
+  `build_from_rom.py` (`install`) copies the dll and the list next to the game; Uninstall deletes them
+  (`setup_win32.c`'s file list, which ReFury missed). `build_recomp.ps1` copies them next to
+  `recomp\bbust2.exe` (git-ignored there) so the dev build runs as installed.
+- `fe_input.cpp`, "SDL (most controllers)": SDL2 is loaded at run time (`LoadLibrary` of `SDL2.dll` next to the
+  exe, the ~30 functions used declared by hand), so the build needs no SDL headers or import library and the
+  bundled clang builds it as before. Without the dll (or with `BBUST2_NO_SDL=1`) the old XInput code runs.
+  Each pad is an SDL game controller copied each frame into the same `PadRaw` (XInput button bits, sticks,
+  triggers), so bindings, schemes, stick acceleration, Back + Start and online play see nothing new. SDL's
+  event queue is off (states read after `SDL_GameControllerUpdate`), background events on.
+- Pads SDL has no entry for wait as plain joysticks until a button or hat is pressed, then get a plain mapping
+  (b0-b3 A B X Y, b4/b5 bumpers, b6/b7 Back / Start, b8/b9 sticks, hat the D-pad, a0/a1 the stick). This PC's
+  Keychron K10 HE keyboard and Keychron Link dongle each present a 16-button "gamepad": they wait, as intended.
+- **Positions, not labels:** `SDL_GAMECONTROLLER_USE_BUTTON_LABELS=0`, so on Nintendo pads SDL's A is the bottom
+  button (labelled B) like every other pad; the schemes keep fire etc. in the same place on every pad and
+  controls.ini's `a b x y` stay positions (its header comment now says so).
+- **Names as printed (new here):** `SDL_GameControllerGetType` gives each pad a style (`PAD_STYLE_*`: Xbox,
+  PS3, PS4, PS5, Nintendo for Switch Pro / Joy-Cons). `pad_src_label(src, style)`: PlayStation L1 R1 L2 R2 L3
+  R3, Share / Options (PS3 Select / Start, PS5 Create), the four symbols; Switch L R ZL ZR, − +, and the face
+  letters by position (bottom B, right A, left Y, top X). Rows on the Controls page and the "added / taken
+  off" messages use that player's pad; the menu's hints and LB / RB tab glyphs use the pad pressed last
+  (`pad_menu_style`). `menu.cpp` draws the PlayStation symbols coloured on a dark round button and a Switch
+  pad's letters plain (its buttons have no colours). Segoe UI has ○ □ but not ✕ △: the font atlas
+  (`fe_ui_d3d11.cpp`) now draws any extra symbol the face lacks from Segoe UI Symbol, baseline-matched.
+- On a Switch pad the menu's confirm is A (the right button) and back is B, as on a Switch
+  (`pad_menu_ok_src` / `pad_menu_back_src`; the online-play dialogs too). Everywhere else A / Cross confirms.
+- `BBUST2_PAD_STYLE=ps4|ps5|ps3|switch|xbox` (test switch) names every pad that way, for menu screenshots
+  without the pad: checked PlayStation (L1 / R1 tabs, ✕ Select, ○ Back, OPTIONS Resume) and Switch (L / R,
+  A Select, B Back, + Resume).
+- Checked: `build_recomp.ps1 -Fast`; clean boot A946DC8D0893D232 and autoplay F6DE8383EAE0219B unchanged with
+  SDL loaded (the commands: `--headless --no-sound --bios bios_us.bin --frames 3000 --nvram <copy of
+  tm_bios_us.bin.nvram>`, and `--frames 8000 --nvram <copy of tm_fp.nvram> --input-script @autoplay.txt`; a
+  0.1.3 build gave the same numbers). SDL saw this PC's Xbox Series X pad ("type 2"). netplay_test: all memory
+  checks equal; its occasional FAIL is the end-of-run race (one copy sees the other leave on frame 1998-1999,
+  outside the test's last-frame allowance), with or without SDL. Setup (`make_package.py`, then a silent
+  install) put both files next to the game, the installed game logged "controllers via SDL", and Uninstall
+  removed them.
+- **Not tested with real non-Xbox pads** (none here): a DualShock 4 / DualSense, a Switch Pro, an 8BitDo, an
+  arcade stick and a pad not in the list (button press to claim it, then remapping).
+
+## Slow Enhanced mode on weak graphics (2026-12-03, 0.1.4)
+- Ported from ReFury (`D:\Fatal Fury Wild Ambition`, NOTES "2026-12-03: slow Enhanced mode on weak graphics"),
+  after a Quiver review of ReSho 64 (same renderer): "very slow on Steamdeck OLED" in Enhanced, even turned down.
+  Here too: every quality drew with 4x MSAA, the smallest preset (2x = 1024 lines) is more than the Deck's 800
+  lines, Auto was only the window's size although the menu promised it stepped down, and the software
+  rasteriser (video3d drawShaded) still drew every 3D frame into the 512x512 buffer nobody looked at.
+- **Low 1x** preset: 512 lines, no anti-aliasing; stored as quality=6 (QUALITY_LOW) so older settings.ini files
+  keep their choice; the menu lists it second (menu.cpp k_quality_order).
+- **Auto steps down** (hd3d.cpp auto_step_tick): D3D11 timestamp queries around the renderer (a ring of 4,
+  never waited on). Every 2 s after a 1 s settle: card time over 12.5 ms, or over 8 ms with 6+ of 120 frames
+  late, steps 4x AA -> 2x -> none -> 3/4 -> 1/2 of the resolution (never below 512 lines); without timestamps,
+  12+ late frames alone. Never steps back up while running; out of video memory in Auto also steps down.
+- **No software 3D while Enhanced draws the picture** (video3d_set_software, decided at the end of video_frame
+  for the next frame). Unlike ReFury, this game's picture uses the 3D drawn during the same frame (no one-frame
+  copy), so video_frame takes `g_picture_has_3d` from the flag in force while the frame was drawn; just after F9
+  to Original, that one frame is still drawn by the high-resolution renderer (fe_d3d11, video_picture_has_3d).
+  Headless runs, `--dump-dir` runs, Original graphics and a frame after Enhanced failed still draw it. Nothing
+  else reads that buffer: the guns aim by position, and the menu picture is made headless.
+- **Log lines** (fe_window.cpp): "system: Windows | Proton / Wine, processor, threads" at start; every 10 s of
+  play "[perf] fps, late, game ms, drawing ms, graphics card ms, Enhanced size / AA / quality / filter / shape".
+  advapi32 added to both link lines (RegGetValueA). README: "The game runs slowly" and "Steam Deck and Linux".
+- Tested: fingerprints unchanged (clean boot A946DC8D0893D232, autoplay F6DE8383EAE0219B); windowed, silent,
+  `BBUST2_FORCE_WARP=1` (Windows' software renderer as a weak card), Auto in the biggest window: 4x -> 2x after
+  "the graphics card needed 13.4 ms a frame"; F9 at frame 2560 with every frame saved: all eight frames around
+  the switch have their 3D; Low: "Enhanced 512x512, 1x anti-aliasing", card 0.6 ms. Not tested on a Deck.
+- **Graphics card changes at once** (also from ReFury, same day): fe_window.cpp `switch_gpu()`, called from
+  present() when the setting differs from `g_gpu_in_use`: d3d_shutdown, d3d_init on the chosen card (the
+  renderers rebuild on the new device by themselves, as after a lost device); if it can't start, the card
+  before is started again, the setting goes back and a toast says so; then pacing again and exclusive full
+  screen reclaimed. `g_shown` moved up for the test hook `BBUST2_GPU_AT="frame:card,..."`. Menu help: "Changes
+  straight away." Tested on the owner's PC (RTX 5070 Ti, UHD 770), silent window, every frame saved: 5070 Ti ->
+  UHD 770 -> automatic (5070 Ti) -> UHD 770 in the intro, the frames around each switch whole; the longest
+  pause about 0.19 s. Fingerprints unchanged.
+
 ## Next
-1. Real tests by a person: extra mice, a PC light gun, three controllers, online between two PCs.
+1. Real tests by a person: extra mice, a PC light gun, three controllers (now any kind: PlayStation, Switch,
+   8BitDo, arcade sticks), online between two PCs.

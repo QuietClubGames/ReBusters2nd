@@ -25,7 +25,8 @@ An unofficial PC version of SNK and ADK's 1998 Hyper Neo Geo 64 light-gun shoote
 > own code and the open-source tools it uses.
 
 > [!TIP]
-> **The pause menu:** press **Tab** or **Esc** (on a controller, **Back + Start**). Inside the menu the mouse
+> **The pause menu:** press **Tab** or **Esc** (on a controller, **Back + Start**: Share + Options on a
+> PlayStation pad, − and + on a Switch pad). Inside the menu the mouse
 > works too: point at something to choose it, click to change it.
 
 > [!WARNING]
@@ -60,7 +61,7 @@ An unofficial PC version of SNK and ADK's 1998 Hyper Neo Geo 64 light-gun shoote
 | **No light gun needed** | The mouse is your gun: point and click to fire, right-click to reload, middle-click for a bomb. |
 | **Up to three players** | Each player can have their own mouse, controller or set of keys. With "one mouse per player", each mouse's first click claims the next gun. |
 | **PC light guns** | Sinden, GUN4IR and the like point straight at the screen, with a white-border option for Sinden. *(Experimental.)* |
-| **Controllers** | Xbox-style controllers for all three players. The stick aims faster the further you push it, two ready-made layouts, full remapping. |
+| **Controllers** | **Most pads work**: Xbox, PlayStation, Switch, 8BitDo, arcade sticks and other USB pads (through SDL), for all three players, with the buttons named as on your pad. The stick aims faster the further you push it, two ready-made layouts, full remapping. |
 | **Sharper 3D** | The 3D is redrawn on your graphics card at your screen's resolution. Or keep the original picture (F9 switches). |
 | **Your screen, your way** | Window, borderless or exclusive full screen; 4:3, stretched or pixel-perfect scaling; sharp, smooth, scanlines, or the look of an arcade monitor (**CRT**, flat or curved). |
 | **Arcade settings in a menu** | Free play, a two- or three-gun cabinet, difficulty, blood and gore, language, demo sound, coin prices. |
@@ -85,8 +86,8 @@ trigger, a pump to reload, and a bomb button. Six stages, a boss at the end of e
 - A graphics card with Direct3D 11.
 - Your own `bbust2.zip` and `hng64.zip` (see the note at the top).
 - About 600 MB of free disk space while installing. The installed game takes about 120 MB.
-- A mouse. Extra mice, Xbox-style (XInput) controllers or a PC light gun for more players; the keyboard
-  always works.
+- A mouse. Extra mice, game controllers (Xbox, PlayStation, Switch, 8BitDo, arcade sticks and most other USB
+  pads) or a PC light gun for more players; the keyboard always works.
 
 ## Install
 
@@ -157,7 +158,21 @@ which the gun needs to find the screen. The picture shrinks to fit inside it, so
 
 ### Controllers
 
-The first controller connected is player 1, the second player 2, the third player 3.
+The first controller connected is player 1, the second player 2, the third player 3. ReBusters 2nd reads
+controllers through [SDL](https://www.libsdl.org/) and the community
+[SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB), so thousands of pads and adapters are
+recognised with their buttons in the right places: Xbox, PlayStation (DualShock 4, DualSense and older),
+Switch Pro and Joy-Cons, 8BitDo, arcade sticks, generic USB and DirectInput pads. The menu shows each pad by its
+own name and its buttons as printed on it: Cross, Circle, L1, R2 on a PlayStation pad; B, A, ZL, ZR on a
+Switch pad.
+
+The layouts below go by **position**, written as on an Xbox pad: A is the bottom face button (Cross on a
+PlayStation pad, B on a Switch pad), B the right one, X the left one, Y the top one; the bumpers are L1 / R1
+(L / R) and the triggers L2 / R2 (ZL / ZR). So the same layout sits under your fingers on every pad.
+
+A pad that isn't in the list still works: it becomes a controller the first time you press one of its buttons
+(so keyboards that also present a "gamepad" don't take a player's place), with its buttons 1-4 as A, B, X, Y.
+Set it up on the Controls page.
 
 | | Standard (default) | Face buttons |
 |---|---|---|
@@ -184,7 +199,8 @@ The further you push a stick, the faster the sight moves, and held right over it
 
 ### Changing controls
 
-On the menu's Controls page, choose **Player** and the control, and press Enter (A on a controller). Press a
+On the menu's Controls page, choose **Player** and the control, and press Enter (A on a controller; Cross on
+a PlayStation pad, A on a Switch pad). Press a
 controller button to add it (again to take it off; up to three per control), or a key to make it the
 keyboard key. Esc closes the box. **Restore defaults** puts all three players back on the original keys and
 the Standard scheme.
@@ -210,9 +226,9 @@ is open. Its backdrop is the game's title screen, made from your ROMs.
 | | Mouse | Controller | Keyboard |
 |---|---|---|---|
 | Move | Point at a row (or the wheel) | D-pad or stick | Arrow keys |
-| Choose / change | Click (‹ › step a value back and forth) | A | Enter |
-| Back | Right click | B | Esc |
-| Switch pages | Click the page's name | LB / RB | Q / E |
+| Choose / change | Click (‹ › step a value back and forth) | A (PlayStation: Cross; Switch: A) | Enter |
+| Back | Right click | B (PlayStation: Circle; Switch: B) | Esc |
+| Switch pages | Click the page's name | LB / RB (L1 / R1, L / R) | Q / E |
 | Close | Right click | Start | Tab |
 
 Whatever the pointer is over lights up softly, so you can see what a click will do.
@@ -305,6 +321,7 @@ game, your controls to the other player.
 | `menu_art.bmp` | The menu's picture, made from your ROMs. Put your own `menu_art.png` next to it to use that instead |
 | `bbust2.log` | What happened in the last run. `bbust2.old.log` is the run before |
 | `setup.log` | What Setup did |
+| `SDL2.dll`, `gamecontrollerdb.txt` | Controller support. A newer `gamecontrollerdb.txt` from SDL_GameControllerDB can replace this one |
 
 To start completely fresh, delete `settings.ini`, `controls.ini` and `nvram.bin` while the game is closed.
 
@@ -331,6 +348,17 @@ claims the next free gun. **Choose mice again** starts over.
 </details>
 
 <details>
+<summary><b>My controller isn't detected, or its buttons are in odd places.</b></summary>
+
+Press any button on it: pads that aren't in the controller list wait for a first press. Then set its buttons
+on the Controls page (one press per control). A newer `gamecontrollerdb.txt` from
+[SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) in the install folder may know it.
+Steam can also take over PlayStation and Switch pads while it runs (Steam Input); if a pad acts oddly with Steam
+open, turn Steam Input off for that pad or close Steam. Please report pads that don't work, with `bbust2.log`
+(it names every controller it sees).
+</details>
+
+<details>
 <summary><b>The picture looks wrong.</b></summary>
 
 Press **F9** to switch between Enhanced and Original graphics. If Original is right and Enhanced is not,
@@ -340,7 +368,21 @@ update your graphics driver, and please report it with `bbust2.log`.
 <details>
 <summary><b>The game runs slowly.</b></summary>
 
-Set **Quality** to Auto or Performance (Display page).
+Set **Quality** to Auto (Display page): it starts sharp and steps down by itself if your graphics card can't
+keep full speed. On a handheld PC or an older laptop, choose **Low**: the arcade's own resolution with no edge
+smoothing. Original graphics (F9) is lighter still. If it is still slow, please report it with `bbust2.log`:
+every 10 seconds it notes the speed and how long the processor and the graphics card took for each frame.
+</details>
+
+<details>
+<summary><b>Steam Deck and Linux.</b></summary>
+
+ReBusters 2nd is made for Windows, but runs through Steam's Proton. Add `Setup.exe` to Steam as a non-Steam
+game, force a Proton version in its Compatibility settings and install; then do the same for `ReBusters2nd.exe`
+in the install folder. On the Deck, set **Quality** to Low (or keep Auto), use borderless full screen, and on
+the OLED model set the screen to 60 Hz in the Performance menu so the game's 59.43 frames a second show evenly.
+The touchscreen and trackpads can stand in for the mouse gun. Not tested on a Deck by us: reports and logs
+welcome.
 </details>
 
 <details>
@@ -382,6 +424,7 @@ stands in for the arcade hardware.
 
 Made with Claude, Anthropic's AI model. It stands on [MAME](https://www.mamedev.org/) and its Hyper Neo Geo 64
 driver (the hardware code is ported from it), [N64Recomp](https://github.com/N64Recomp/N64Recomp) by Wiseguy,
+[SDL](https://www.libsdl.org/) and [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB) for controllers,
 [ReBuriki](https://github.com/QuietClubGames/ReBuriki) and [ReLayer](https://github.com/QuietClubGames/ReLayer).
 Licences: [LICENSE.md](LICENSE.md).
 

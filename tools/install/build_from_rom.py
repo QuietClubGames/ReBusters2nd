@@ -35,7 +35,7 @@ sys.path.insert(0, HERE)
 import product  # noqa: E402
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)   # no console windows flashing up under Setup
-LIBS = ["user32", "gdi32", "winmm", "d3d11", "dxgi", "ole32", "ws2_32", "shell32"]
+LIBS = ["user32", "gdi32", "winmm", "d3d11", "dxgi", "ole32", "ws2_32", "shell32", "advapi32"]
 RUNTIME_SUBDIRS = ["iomcu", "audiocpu", "frontend"]      # I/O board MCU, sound CPU, PC front end
 
 # What the game reads at run time: (file name, size, CRC-32). Beast Busters: Second Nightmare (MAME "bbust2")
@@ -403,6 +403,15 @@ def install(build, roms, exe_tmp, dest):
     art = os.path.join(build, "menu_art.bmp")      # the pause menu's picture (menu_art.png of the player's own wins)
     if os.path.isfile(art):
         shutil.copyfile(art, os.path.join(dest, "menu_art.bmp"))
+    # Controller support (SDL2 and the community list of controllers, tools/install/sdl): next to the game, which
+    # loads them at start. Without them it reads Xbox controllers only.
+    for f in ("SDL2.dll", "gamecontrollerdb.txt"):
+        src = os.path.join(HERE, "sdl", f)
+        if os.path.isfile(src):
+            try:
+                shutil.copyfile(src, os.path.join(dest, f))
+            except OSError as e:
+                say(f"{f}: not installed ({e}); Xbox controllers only")
     return exe
 
 

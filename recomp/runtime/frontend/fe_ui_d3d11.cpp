@@ -33,7 +33,8 @@ struct Glyph { float u0, v0, u1, v1, w, h, xoff, adv; };
 struct Font { Glyph g[128 + 32]; float line_h, ascent; int extra_cp[32]; int nextra; };
 
 static const int k_extra[] = {0x00D7, 0x203A, 0x2039, 0x2022, 0x25CF, 0x2014, 0x00B7, 0x2026, 0x2190, 0x2192,
-                              0x2191, 0x2193, 0x2713};
+                              0x2191, 0x2193, 0x2713,
+                              0x2715, 0x25CB, 0x25A1, 0x25B3, 0x2212};   // PlayStation's face buttons, Switch's minus
 static Font g_fonts[UI_FONT_COUNT];
 static float g_font_scale;               // pixels per virtual unit the atlas was built for
 static ID3D11Texture2D* atlas_tex;
@@ -88,6 +89,18 @@ static int build_atlas(float scale) {
         }
         TEXTMETRICA tm;
         GetTextMetricsA(dc, &tm);
+        // Symbols the face lacks (Segoe UI has no cross or triangle) come from Segoe UI Symbol at the same size,
+        // moved so the two fonts' baselines meet.
+        HFONT sym = CreateFontA(-px, 0, 0, 0, k_font_spec[fi].weight, 0, 0, 0, DEFAULT_CHARSET, OUT_TT_PRECIS,
+                                CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, "Segoe UI Symbol");
+        int sym_dy = 0;
+        {
+            HGDIOBJ o = SelectObject(dc, sym);
+            TEXTMETRICA st;
+            GetTextMetricsA(dc, &st);
+            sym_dy = tm.tmAscent - st.tmAscent;
+            SelectObject(dc, o);
+        }
         f->line_h = (float)tm.tmHeight;
         f->ascent = (float)tm.tmAscent;
         f->nextra = nextra;
@@ -97,14 +110,19 @@ static int build_atlas(float scale) {
             int cp = gi < 95 ? 32 + gi : k_extra[gi - 95];
             Glyph* g = gi < 95 ? &f->g[cp] : &f->g[128 + (gi - 95)];
             WCHAR wc = (WCHAR)cp;
+            WORD gidx = 0;
+            const bool use_sym = cp > 0x2000 && GetGlyphIndicesW(dc, &wc, 1, &gidx, GGI_MARK_NONEXISTING_GLYPHS) == 1 &&
+                                 gidx == 0xFFFF;
+            if (use_sym) SelectObject(dc, sym);
             ABC abc;
             if (!GetCharABCWidthsW(dc, (UINT)cp, (UINT)cp, &abc)) { SIZE sz; GetTextExtentPoint32W(dc, &wc, 1, &sz); abc.abcA = 0; abc.abcB = (UINT)sz.cx; abc.abcC = 0; }
             int pad = 2, left = abc.abcA < 0 ? -abc.abcA : 0;
             int cw = left + (int)abc.abcB + (abc.abcA > 0 ? abc.abcA : 0) + 2 * pad, ch = tm.tmHeight;
             if (cw > 250) cw = 250;
             memset(bits, 0, 256 * 256 * 4);
-            TextOutW(dc, pad + left, 0, &wc, 1);
+            TextOutW(dc, pad + left, use_sym ? sym_dy : 0, &wc, 1);
             GdiFlush();
+            if (use_sym) SelectObject(dc, font);
             if (pen_x + cw >= AW) { pen_x = 1; pen_y += row_h + 1; row_h = 0; }
             if (pen_y + ch >= AH) break;
             for (int y = 0; y < ch && y < 256; y++)
@@ -120,6 +138,7 @@ static int build_atlas(float scale) {
         }
         SelectObject(dc, oldf);
         DeleteObject(font);
+        DeleteObject(sym);
     }
     SelectObject(dc, oldbmp);
     DeleteObject(bmp);

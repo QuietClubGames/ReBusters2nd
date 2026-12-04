@@ -56,7 +56,8 @@ static void apply(int save) {
 }
 
 static void host_settings_changed(void) { apply(1); }
-static const char* host_controller_name(int i) { return pad_player_connected(i) ? "Xbox controller" : nullptr; }
+static const char* host_controller_name(int i) { return pad_player_name(i); }
+static int host_pad_plain_letters(void) { return pad_menu_style() == PAD_STYLE_NINTENDO; }
 static void host_start_capture(int action) { g_capture = action; g_capture_t = 0; }
 static int host_capturing(void) { return g_capture; }
 static void host_reset_bindings(void) { bind_defaults(); }
@@ -174,6 +175,7 @@ static const UiHost k_host = {
     host_online_active, host_online_status, host_local_address, host_online_host, host_online_join, host_online_leave,
     host_online_ping,
     bind_pad_count, bind_pad_at, bind_stick, bind_set_stick, bind_scheme, bind_set_scheme,
+    pad_label_for, host_pad_plain_letters,
 };
 
 void menu_host_init(void) {
@@ -271,8 +273,10 @@ static void controller(float dt) {
     for (int i = 0; i < FE_PLAYERS; i++) {
         int c = pad_player_connected(i);
         if (c != g_prev_connected[i]) {
-            char b[64];
-            snprintf(b, sizeof b, "Controller %d %s", i + 1, c ? "connected" : "disconnected");
+            char b[128];
+            const char* name = c ? pad_player_name(i) : nullptr;
+            if (name && *name) snprintf(b, sizeof b, "Controller %d connected: %s", i + 1, name);
+            else snprintf(b, sizeof b, "Controller %d %s", i + 1, c ? "connected" : "disconnected");
             ui_toast(b);
             g_prev_connected[i] = c;
         }
@@ -287,8 +291,9 @@ static void controller(float dt) {
             while (!(p & (1u << src))) src++;
             const int r = bind_toggle_pad(g_capture, src);
             char b[96];
-            if (r > 0) snprintf(b, sizeof b, "%s added", pad_src_name(src));
-            else if (r == 0) snprintf(b, sizeof b, "%s taken off", pad_src_name(src));
+            const char* name = pad_src_label(src, pad_player_style(g_capture / 16));
+            if (r > 0) snprintf(b, sizeof b, "%s added", name);
+            else if (r == 0) snprintf(b, sizeof b, "%s taken off", name);
             else snprintf(b, sizeof b, "Three buttons at most: press one of them to take it off");
             if (r < 0) ui_toast(b);
             g_capture_t = 0;                      // the box stays open for more
@@ -308,8 +313,8 @@ static void controller(float dt) {
     if (!(held & (back_bit | start_bit))) g_combo_latched = false;
 
     if (ui_menu_visible() && ui_menu_wants_pause() && !g_combo_latched) {
-        if (pressed & (1u << SRC_A)) ui_key(UI_OK, UI_DEV_PAD);
-        if (pressed & (1u << SRC_B)) ui_key(UI_BACK, UI_DEV_PAD);
+        if (pressed & (1u << pad_menu_ok_src())) ui_key(UI_OK, UI_DEV_PAD);
+        if (pressed & (1u << pad_menu_back_src())) ui_key(UI_BACK, UI_DEV_PAD);
         if (pressed & (1u << SRC_LB)) ui_key(UI_PREV_TAB, UI_DEV_PAD);
         if (pressed & (1u << SRC_RB)) ui_key(UI_NEXT_TAB, UI_DEV_PAD);
         if ((pressed & start_bit) && !(held & back_bit)) ui_key(UI_CLOSE, UI_DEV_PAD);

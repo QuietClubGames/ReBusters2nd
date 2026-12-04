@@ -123,7 +123,16 @@ enum { SRC_NONE = 0, SRC_DUP, SRC_DDOWN, SRC_DLEFT, SRC_DRIGHT, SRC_START, SRC_B
 void pad_init(void);
 void pad_poll(void);                       // once per displayed frame
 int  pad_player_connected(int player);
-uint32_t pad_held_all(void);               // SRC_* bits held on any connected pad
+const char* pad_player_name(int player);   // its name (SDL), "Xbox controller" (XInput), or NULL
+// How a pad's buttons are labelled (SDL tells the pad's kind; XInput pads are Xbox pads).
+enum { PAD_STYLE_XBOX, PAD_STYLE_PS3, PAD_STYLE_PS4, PAD_STYLE_PS5, PAD_STYLE_NINTENDO };
+int  pad_player_style(int player);         // that player's pad, else as pad_menu_style()
+int  pad_menu_style(void);                 // the pad used last, else player 1's, else Xbox
+const char* pad_src_label(int src, int style);   // "A", "LB"; "L1", PAD_LABEL_CROSS; "ZL"...
+const char* pad_label_for(const char* xbox_name);  // "A" -> as printed on the pad used last
+int  pad_menu_ok_src(void);                // SRC_A, or SRC_B on a Switch pad (its A is on the right)
+int  pad_menu_back_src(void);              // SRC_B, or SRC_A on a Switch pad
+uint32_t pad_held_all(void);              // SRC_* bits held on any connected pad
 int  pad_stick_dir(void);                  // left stick on any pad: bit0 up, 1 down, 2 left, 3 right
 // remappable actions: player * 16 + FB_*
 const char* bind_pad_name(int action);     // the first controller button on it
@@ -141,7 +150,7 @@ void bind_defaults(void);
 int  bind_deadzone_percent(void);
 void bind_set_deadzone_percent(int p);
 void bind_save(void);
-const char* pad_src_name(int src);
+const char* pad_src_name(int src);         // as printed on the pad used last
 bool keys_bound_held(void);                // any key a player uses is held (for the after-menu block)
 
 // ---- menu host (fe_menu_host.cpp) ----

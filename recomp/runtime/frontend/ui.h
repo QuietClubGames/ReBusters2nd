@@ -10,6 +10,12 @@
 
 enum { UI_FONT_BODY, UI_FONT_VALUE, UI_FONT_SMALL, UI_FONT_HEAD, UI_FONT_TITLE, UI_FONT_COUNT };
 
+// PlayStation face buttons, as the menu shows them (the font atlas has these symbols; menu.cpp colours them)
+#define PAD_LABEL_CROSS    "\xE2\x9C\x95"     // U+2715
+#define PAD_LABEL_CIRCLE   "\xE2\x97\x8B"     // U+25CB
+#define PAD_LABEL_SQUARE   "\xE2\x96\xA1"     // U+25A1
+#define PAD_LABEL_TRIANGLE "\xE2\x96\xB3"     // U+25B3
+
 // ---- drawing, provided by the platform ----
 // rounded rectangle with a vertical gradient, optional border; feather > 0 makes a soft shadow
 void  uip_rect(float x, float y, float w, float h, float radius, uint32_t top, uint32_t bottom,
@@ -68,6 +74,10 @@ struct UiHost {
     void        (*set_stick)(int index, int v);
     int         (*get_scheme)(int player);
     void        (*set_scheme)(int player, int v);
+    // controller buttons as printed on the pad in use: an Xbox name ("A", "LB", "MENU") -> "A" / PAD_LABEL_CROSS /
+    // "B" (a Switch pad's bottom button)...; and 1 when that pad's lettered buttons have no colours (Switch)
+    const char* (*pad_label)(const char* xbox_name);
+    int         (*pad_plain_letters)(void);
 };
 
 void ui_init(const UiHost* host);

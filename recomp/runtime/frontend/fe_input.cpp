@@ -1,4 +1,4 @@
-// Host controls: keyboard keys and Xbox controllers (XInput) -> the arcade's per-player controls, with
+// Host controls: keyboard keys and controllers (SDL, or XInput without it) -> the arcade's per-player controls, with
 // remappable bindings saved to controls.ini next to the exe.
 //
 // Controller handling adapted from ReLayer (port/pc/pad_map.c, pad_xinput.c), Copyright (c) 2026 The ReLayer
@@ -10,10 +10,14 @@
 #include "../hw.h"
 #include "../product.h"
 #include "settings.h"
+#include "ui.h"
 #include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <algorithm>
+#include <string>
+#include <type_traits>
 
 // ---------------------------------------------------------------- XInput
 struct XPad { WORD wButtons; BYTE bLeftTrigger, bRightTrigger; SHORT sThumbLX, sThumbLY, sThumbRX, sThumbRY; };
@@ -41,9 +45,279 @@ static const struct { const char* name; int src; } k_pad_names[] = {
     {"a", SRC_A}, {"b", SRC_B}, {"x", SRC_X}, {"y", SRC_Y}, {"lt", SRC_LT}, {"rt", SRC_RT},
 };
 
+// ---------------------------------------------------------------- SDL (most controllers)
+// Controllers are read through SDL2 (SDL2.dll next to the exe, which Setup installs), whose game-controller layer
+// knows thousands of pads and adapters and where their buttons are (its built-in list, plus gamecontrollerdb.txt
+// next to the exe: the community SDL_GameControllerDB): Xbox, PlayStation, Switch, 8BitDo, arcade sticks, generic
+// USB pads... Each is presented in the Xbox layout by position (A the bottom face button, B the right one, X the
+// left one, Y the top one; bumpers, triggers, D-pad, sticks), so the bindings and the menu work as before; the
+// menu then names the buttons as printed on that pad (Cross, Circle...; on a Switch pad B, A, Y, X). A pad SDL has
+// no entry for is given a plain layout (buttons 1-10 as A B X Y LB RB Back Start LS RS, the hat as the D-pad, the
+// first two axes as the stick), which the player can then rebind. SDL is loaded at run time: without SDL2.dll the
+// game uses XInput (Xbox controllers only) as before. Only the few SDL2 functions needed are declared here (its
+// stable C ABI).
+// Adapted from ReFury (fe_input.cpp, 0.1.4), the same author's port of another Hyper Neo Geo 64 game.
+namespace sdl {
+struct GUID { uint8_t data[16]; };
+typedef void Controller;
+typedef void RWops;
+typedef void Joystick;
+enum { INIT_GAMECONTROLLER = 0x2000, IGNORE_EVENTS = 0 };
+enum { B_A, B_B, B_X, B_Y, B_BACK, B_GUIDE, B_START, B_LS, B_RS, B_LB, B_RB, B_UP, B_DOWN, B_LEFT, B_RIGHT };
+enum { AX_LX, AX_LY, AX_RX, AX_RY, AX_LT, AX_RT };
+// SDL_GameControllerType
+enum { T_UNKNOWN, T_XBOX360, T_XBOXONE, T_PS3, T_PS4, T_SWITCH_PRO, T_VIRTUAL, T_PS5, T_LUNA, T_STADIA, T_SHIELD,
+       T_JOYCON_LEFT, T_JOYCON_RIGHT, T_JOYCON_PAIR };
+static int (*Init)(uint32_t);
+static int (*SetHint)(const char*, const char*);
+static RWops* (*RWFromFile)(const char*, const char*);
+static int (*AddMappingsFromRW)(RWops*, int);
+static int (*AddMapping)(const char*);
+static int (*NumJoysticks)(void);
+static int (*IsGameController)(int);
+static GUID (*JoystickGetDeviceGUID)(int);
+static void (*JoystickGetGUIDString)(GUID, char*, int);
+static int32_t (*JoystickGetDeviceInstanceID)(int);
+static const char* (*JoystickNameForIndex)(int);
+static Controller* (*ControllerOpen)(int);
+static void (*ControllerClose)(Controller*);
+static int (*ControllerGetAttached)(Controller*);
+static const char* (*ControllerName)(Controller*);
+static int (*ControllerGetType)(Controller*);
+static uint8_t (*ControllerGetButton)(Controller*, int);
+static int16_t (*ControllerGetAxis)(Controller*, int);
+static void (*ControllerUpdate)(void);
+static int (*ControllerEventState)(int);
+static int (*JoystickEventState)(int);
+static const char* (*GetError)(void);
+static Joystick* (*JoystickOpen)(int);
+static void (*JoystickClose)(Joystick*);
+static int (*JoystickNumButtons)(Joystick*);
+static uint8_t (*JoystickGetButton)(Joystick*, int);
+static int (*JoystickNumHats)(Joystick*);
+static uint8_t (*JoystickGetHat)(Joystick*, int);
+static int32_t (*JoystickInstanceID)(Joystick*);
+static int (*JoystickGetAttached)(Joystick*);
+}
+// Devices SDL has no entry for wait here until one of their buttons is pressed, and only then become a player's
+// controller: some keyboards (Keychron's, for one) also present a gamepad with 16 buttons and 6 axes, which
+// otherwise took players 1 and 2 ahead of a real pad.
+static sdl::Joystick* g_sdl_waiting[8];
+static bool g_sdl = false;
+static sdl::Controller* g_sdl_pad[4];
+static int32_t g_sdl_id[4] = {-1, -1, -1, -1};
+static char g_pad_name[4][64];
+static int g_pad_style[4];        // PAD_STYLE_*: how the pad's buttons are labelled
+static int g_last_pad = -1;       // the slot whose button was pressed last (the menu names buttons as on it)
+
+static std::string exe_folder() {
+    char p[MAX_PATH];
+    const DWORD n = GetModuleFileNameA(nullptr, p, MAX_PATH);
+    std::string s(p, n);
+    const size_t c = s.find_last_of("\\/");
+    return c == std::string::npos ? std::string() : s.substr(0, c + 1);
+}
+
+static bool sdl_load() {
+    const std::string dir = exe_folder();
+    HMODULE h = LoadLibraryA((dir + "SDL2.dll").c_str());
+    if (!h) { fe_log("[input] no SDL2.dll next to the game; Xbox controllers only"); return false; }
+    bool ok = true;
+    auto get = [&](auto& fn, const char* name) {
+        fn = reinterpret_cast<std::remove_reference_t<decltype(fn)>>(reinterpret_cast<void*>(GetProcAddress(h, name)));
+        if (!fn) ok = false;
+    };
+    get(sdl::Init, "SDL_Init");
+    get(sdl::SetHint, "SDL_SetHint");
+    get(sdl::RWFromFile, "SDL_RWFromFile");
+    get(sdl::AddMappingsFromRW, "SDL_GameControllerAddMappingsFromRW");
+    get(sdl::AddMapping, "SDL_GameControllerAddMapping");
+    get(sdl::NumJoysticks, "SDL_NumJoysticks");
+    get(sdl::IsGameController, "SDL_IsGameController");
+    get(sdl::JoystickGetDeviceGUID, "SDL_JoystickGetDeviceGUID");
+    get(sdl::JoystickGetGUIDString, "SDL_JoystickGetGUIDString");
+    get(sdl::JoystickGetDeviceInstanceID, "SDL_JoystickGetDeviceInstanceID");
+    get(sdl::JoystickNameForIndex, "SDL_JoystickNameForIndex");
+    get(sdl::ControllerOpen, "SDL_GameControllerOpen");
+    get(sdl::ControllerClose, "SDL_GameControllerClose");
+    get(sdl::ControllerGetAttached, "SDL_GameControllerGetAttached");
+    get(sdl::ControllerName, "SDL_GameControllerName");
+    get(sdl::ControllerGetType, "SDL_GameControllerGetType");
+    get(sdl::ControllerGetButton, "SDL_GameControllerGetButton");
+    get(sdl::ControllerGetAxis, "SDL_GameControllerGetAxis");
+    get(sdl::ControllerUpdate, "SDL_GameControllerUpdate");
+    get(sdl::ControllerEventState, "SDL_GameControllerEventState");
+    get(sdl::JoystickEventState, "SDL_JoystickEventState");
+    get(sdl::GetError, "SDL_GetError");
+    get(sdl::JoystickOpen, "SDL_JoystickOpen");
+    get(sdl::JoystickClose, "SDL_JoystickClose");
+    get(sdl::JoystickNumButtons, "SDL_JoystickNumButtons");
+    get(sdl::JoystickGetButton, "SDL_JoystickGetButton");
+    get(sdl::JoystickNumHats, "SDL_JoystickNumHats");
+    get(sdl::JoystickGetHat, "SDL_JoystickGetHat");
+    get(sdl::JoystickInstanceID, "SDL_JoystickInstanceID");
+    get(sdl::JoystickGetAttached, "SDL_JoystickGetAttached");
+    if (!ok) { fe_log("[input] SDL2.dll is missing functions; Xbox controllers only"); return false; }
+    // read the controllers whether or not the game window has focus (the game decides that itself), and not
+    // through SDL's own event queue (nothing here empties it): the state is read each frame instead
+    sdl::SetHint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
+    // Nintendo pads by position like every other pad (SDL's A = the bottom button, which a Switch pad labels B),
+    // so the ready-made layouts put fire etc. in the same place on every pad; the menu shows the printed letters.
+    sdl::SetHint("SDL_GAMECONTROLLER_USE_BUTTON_LABELS", "0");
+    if (sdl::Init(sdl::INIT_GAMECONTROLLER) != 0) {
+        fe_log("[input] SDL could not start its controller support (%s); Xbox controllers only", sdl::GetError());
+        return false;
+    }
+    sdl::ControllerEventState(sdl::IGNORE_EVENTS);
+    sdl::JoystickEventState(sdl::IGNORE_EVENTS);
+    if (sdl::RWops* rw = sdl::RWFromFile((dir + "gamecontrollerdb.txt").c_str(), "rb")) {
+        const int n = sdl::AddMappingsFromRW(rw, 1);
+        fe_log("[input] controller list: %d entries from gamecontrollerdb.txt", n);
+    }
+    return true;
+}
+
+static int style_of(int sdl_type) {
+    switch (sdl_type) {
+    case sdl::T_PS3: return PAD_STYLE_PS3;
+    case sdl::T_PS4: return PAD_STYLE_PS4;
+    case sdl::T_PS5: return PAD_STYLE_PS5;
+    case sdl::T_SWITCH_PRO: case sdl::T_JOYCON_LEFT: case sdl::T_JOYCON_RIGHT: case sdl::T_JOYCON_PAIR:
+        return PAD_STYLE_NINTENDO;
+    default: return PAD_STYLE_XBOX;
+    }
+}
+
+// A newly found controller: opened as a game controller (with the plain layout if SDL has no entry for it).
+static void sdl_open(int index) {
+    int slot = -1;
+    for (int i = 0; i < 4; i++) if (!g_sdl_pad[i]) { slot = i; break; }
+    if (slot < 0) return;
+    if (!sdl::IsGameController(index)) {     // (claimed by a button press: see sdl_poll)
+        char guid[40] = {0}, map[400];
+        sdl::JoystickGetGUIDString(sdl::JoystickGetDeviceGUID(index), guid, sizeof guid);
+        const char* name = sdl::JoystickNameForIndex(index);
+        snprintf(map, sizeof map, "%s,%s,a:b0,b:b1,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,back:b6,start:b7,"
+                 "leftstick:b8,rightstick:b9,dpup:h0.1,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,leftx:a0,lefty:a1,",
+                 guid, name && *name ? name : "Controller");
+        sdl::AddMapping(map);
+        fe_log("[input] %s: not in the controller list; a button was pressed on it, so it is a controller now, "
+               "with the plain layout (rebind it on the Controls page)", name ? name : "a device");
+    }
+    sdl::Controller* c = sdl::ControllerOpen(index);
+    if (!c) return;
+    g_sdl_pad[slot] = c;
+    g_sdl_id[slot] = sdl::JoystickGetDeviceInstanceID(index);
+    const int type = sdl::ControllerGetType(c);
+    g_pad_style[slot] = style_of(type);
+    const char* name = sdl::ControllerName(c);
+    snprintf(g_pad_name[slot], sizeof g_pad_name[slot], "%s", name && *name ? name : "Controller");
+    fe_log("[input] controller %d connected: %s (type %d)", slot + 1, g_pad_name[slot], type);
+}
+
+static void sdl_poll() {
+    sdl::ControllerUpdate();                      // also finds controllers plugged in or taken out
+    for (int i = 0; i < 4; i++)
+        if (g_sdl_pad[i] && !sdl::ControllerGetAttached(g_sdl_pad[i])) {
+            fe_log("[input] controller %d disconnected: %s", i + 1, g_pad_name[i]);
+            sdl::ControllerClose(g_sdl_pad[i]);
+            g_sdl_pad[i] = nullptr; g_sdl_id[i] = -1; g_pad_name[i][0] = 0; g_pad_style[i] = PAD_STYLE_XBOX;
+            if (g_last_pad == i) g_last_pad = -1;
+        }
+    static int look = 0;
+    if (look-- <= 0) {                            // new ones: about twice a second
+        look = 30;
+        const int n = sdl::NumJoysticks();
+        for (int j = 0; j < n; j++) {
+            const int32_t id = sdl::JoystickGetDeviceInstanceID(j);
+            bool known = false;
+            for (int i = 0; i < 4; i++) known |= g_sdl_id[i] == id;
+            for (sdl::Joystick* w : g_sdl_waiting) known |= w && sdl::JoystickInstanceID(w) == id;
+            if (known) continue;
+            if (sdl::IsGameController(j)) { sdl_open(j); continue; }
+            for (sdl::Joystick*& w : g_sdl_waiting)
+                if (!w) {
+                    w = sdl::JoystickOpen(j);
+                    const char* name = sdl::JoystickNameForIndex(j);
+                    fe_log("[input] %s: not in the controller list; it becomes a controller when one of its buttons "
+                           "is pressed", name ? name : "a device");
+                    break;
+                }
+        }
+    }
+    // a waiting device whose button is pressed: now a controller (with the plain layout)
+    for (sdl::Joystick*& w : g_sdl_waiting) {
+        if (!w) continue;
+        if (!sdl::JoystickGetAttached(w)) { sdl::JoystickClose(w); w = nullptr; continue; }
+        bool pressed = false;
+        for (int b = 0, nb = sdl::JoystickNumButtons(w); b < nb && !pressed; b++) pressed = sdl::JoystickGetButton(w, b) != 0;
+        for (int h = 0, nh = sdl::JoystickNumHats(w); h < nh && !pressed; h++) pressed = sdl::JoystickGetHat(w, h) != 0;
+        if (!pressed) continue;
+        const int32_t id = sdl::JoystickInstanceID(w);
+        sdl::JoystickClose(w); w = nullptr;
+        for (int j = 0, n = sdl::NumJoysticks(); j < n; j++)
+            if (sdl::JoystickGetDeviceInstanceID(j) == id) { sdl_open(j); break; }
+    }
+    static const struct { int b; uint16_t bit; } k_map[] = {
+        {sdl::B_A, 0x1000}, {sdl::B_B, 0x2000}, {sdl::B_X, 0x4000}, {sdl::B_Y, 0x8000}, {sdl::B_BACK, 0x0020},
+        {sdl::B_START, 0x0010}, {sdl::B_LS, 0x0040}, {sdl::B_RS, 0x0080}, {sdl::B_LB, 0x0100}, {sdl::B_RB, 0x0200},
+        {sdl::B_UP, 0x0001}, {sdl::B_DOWN, 0x0002}, {sdl::B_LEFT, 0x0004}, {sdl::B_RIGHT, 0x0008},
+    };
+    auto neg = [](int16_t v) { return (int16_t)(v == -32768 ? 32767 : -v); };   // SDL: down is +; XInput: up is +
+    for (int i = 0; i < 4; i++) {
+        PadRaw& p = g_slot[i];
+        sdl::Controller* c = g_sdl_pad[i];
+        if (!c) { memset(&p, 0, sizeof p); continue; }
+        p.connected = 1;
+        p.buttons = 0;
+        for (auto& m : k_map) if (sdl::ControllerGetButton(c, m.b)) p.buttons |= m.bit;
+        p.lx = sdl::ControllerGetAxis(c, sdl::AX_LX);
+        p.ly = neg(sdl::ControllerGetAxis(c, sdl::AX_LY));
+        p.rx = sdl::ControllerGetAxis(c, sdl::AX_RX);
+        p.ry = neg(sdl::ControllerGetAxis(c, sdl::AX_RY));
+        p.lt = (uint8_t)(std::max<int>(0, sdl::ControllerGetAxis(c, sdl::AX_LT)) >> 7);
+        p.rt = (uint8_t)(std::max<int>(0, sdl::ControllerGetAxis(c, sdl::AX_RT)) >> 7);
+    }
+}
+
+// The slot (0-3) of a player's controller, or -1: the first connected controller is player 1, the second
+// player 2, the third player 3, whatever slots they are in.
+static int player_slot(int player) {
+    int n = 0;
+    for (int i = 0; i < 4; i++) if (g_slot[i].connected) { if (n == player) return i; n++; }
+    return -1;
+}
+
+const char* pad_player_name(int player) {
+    const int s = player_slot(player);
+    return s < 0 ? nullptr : g_sdl ? g_pad_name[s] : "Xbox controller";
+}
+// Tests: BBUST2_PAD_STYLE=ps3 / ps4 / ps5 / switch / xbox names every pad's buttons that way (menu screenshots).
+static int forced_style() {
+    static const char* e = getenv("BBUST2_PAD_STYLE");
+    if (!e) return -1;
+    static const char* const names[] = {"xbox", "ps3", "ps4", "ps5", "switch"};
+    for (int i = 0; i < 5; i++) if (!_stricmp(e, names[i])) return i;
+    return -1;
+}
+int pad_player_style(int player) {
+    if (forced_style() >= 0) return forced_style();
+    const int s = player_slot(player);
+    return s >= 0 && g_sdl ? g_pad_style[s] : pad_menu_style();
+}
+// The menu names buttons as on the controller used last (else the first one connected).
+int pad_menu_style(void) {
+    if (forced_style() >= 0) return forced_style();
+    if (!g_sdl) return PAD_STYLE_XBOX;
+    if (g_last_pad >= 0 && g_slot[g_last_pad].connected) return g_pad_style[g_last_pad];
+    const int s = player_slot(0);
+    return s >= 0 ? g_pad_style[s] : PAD_STYLE_XBOX;
+}
+
 void pad_init(void) {
     if (g_pad_tried) return;
     g_pad_tried = true;
+    if (!getenv("BBUST2_NO_SDL") && sdl_load()) { g_sdl = true; fe_log("[input] controllers via SDL"); return; }
     for (const char* dll : {"xinput1_4.dll", "xinput1_3.dll", "xinput9_1_0.dll"}) {
         if (HMODULE h = LoadLibraryA(dll)) {
             g_get = (XInputGetStateFn)(void*)GetProcAddress(h, "XInputGetState");
@@ -55,6 +329,14 @@ void pad_init(void) {
 
 void pad_poll(void) {
     pad_init();
+    if (g_sdl) {
+        uint16_t before[4];
+        for (int i = 0; i < 4; i++) before[i] = g_slot[i].connected ? g_slot[i].buttons : 0xFFFF;
+        sdl_poll();
+        for (int i = 0; i < 4; i++)
+            if (g_slot[i].connected && (g_slot[i].buttons & ~before[i])) g_last_pad = i;
+        return;
+    }
     if (!g_get) return;
     for (int i = 0; i < 4; i++) {
         if (!g_slot[i].connected && g_retry[i] > 0) { g_retry[i]--; continue; }
@@ -92,11 +374,9 @@ static uint32_t held_sources(const PadRaw* p) {
     return m;
 }
 
-// The first connected controller is player 1, the second player 2, the third player 3, whatever XInput slots.
 static const PadRaw* player_pad(int player) {
-    int n = 0;
-    for (auto& s : g_slot) if (s.connected) { if (n == player) return &s; n++; }
-    return nullptr;
+    const int s = player_slot(player);
+    return s < 0 ? nullptr : &g_slot[s];
 }
 int pad_player_connected(int player) { return player_pad(player) != nullptr; }
 uint32_t pad_held_all(void) { uint32_t m = 0; for (auto& s : g_slot) m |= held_sources(&s); return m; }
@@ -112,12 +392,45 @@ int pad_stick_dir(void) {
     return d;
 }
 
-const char* pad_src_name(int src) {
-    static const char* n[SRC_COUNT] = {
+// A button's name as printed on that kind of pad. The SRC_* are positions (A the bottom face button), so on a
+// Switch pad SRC_A is its B; on a PlayStation pad the symbols (the menu draws them in their colours).
+const char* pad_src_label(int src, int style) {
+    static const char* const xbox[SRC_COUNT] = {
         "\xE2\x80\x94", "D-UP", "D-DOWN", "D-LEFT", "D-RIGHT", "MENU", "VIEW", "LS", "RS",
         "LB", "RB", "A", "B", "X", "Y", "LT", "RT",
     };
-    return src >= 0 && src < SRC_COUNT ? n[src] : "?";
+    static const char* const ps[SRC_COUNT] = {
+        "\xE2\x80\x94", "D-UP", "D-DOWN", "D-LEFT", "D-RIGHT", "OPTIONS", "SHARE", "L3", "R3",
+        "L1", "R1", PAD_LABEL_CROSS, PAD_LABEL_CIRCLE, PAD_LABEL_SQUARE, PAD_LABEL_TRIANGLE, "L2", "R2",
+    };
+    static const char* const nin[SRC_COUNT] = {
+        "\xE2\x80\x94", "D-UP", "D-DOWN", "D-LEFT", "D-RIGHT", "+", "\xE2\x88\x92", "LS", "RS",
+        "L", "R", "B", "A", "Y", "X", "ZL", "ZR",
+    };
+    if (src < 0 || src >= SRC_COUNT) return "?";
+    switch (style) {
+    case PAD_STYLE_PS3: return src == SRC_START ? "START" : src == SRC_BACK ? "SELECT" : ps[src];
+    case PAD_STYLE_PS4: return ps[src];
+    case PAD_STYLE_PS5: return src == SRC_BACK ? "CREATE" : ps[src];
+    case PAD_STYLE_NINTENDO: return nin[src];
+    default: return xbox[src];
+    }
+}
+const char* pad_src_name(int src) { return pad_src_label(src, pad_menu_style()); }
+// The menu's confirm and back buttons follow the pad's own custom: the bottom face button confirms and the right
+// one goes back, except on a Switch pad, where A (the right button) confirms and B (the bottom one) goes back.
+int pad_menu_ok_src(void) { return pad_menu_style() == PAD_STYLE_NINTENDO ? SRC_B : SRC_A; }
+int pad_menu_back_src(void) { return pad_menu_style() == PAD_STYLE_NINTENDO ? SRC_A : SRC_B; }
+// An Xbox button name ("A", "LB", "MENU"...) as printed on the controller used last. The menu's hints say "A" for
+// confirm and "B" for back: those become that pad's confirm and back buttons.
+const char* pad_label_for(const char* xbox_name) {
+    static const char* const xbox[SRC_COUNT] = {
+        "", "D-UP", "D-DOWN", "D-LEFT", "D-RIGHT", "MENU", "VIEW", "LS", "RS", "LB", "RB", "A", "B", "X", "Y", "LT", "RT",
+    };
+    if (!strcmp(xbox_name, "A")) return pad_src_name(pad_menu_ok_src());
+    if (!strcmp(xbox_name, "B")) return pad_src_name(pad_menu_back_src());
+    for (int s = 1; s < SRC_COUNT; s++) if (!strcmp(xbox_name, xbox[s])) return pad_src_name(s);
+    return xbox_name;
 }
 
 // ---------------------------------------------------------------- keyboard key names
@@ -322,6 +635,8 @@ static void save(const Bindings* b, const char* path) {
     fprintf(f, "# " GAME_NAME " controls (also editable in the in-game menu: Controls).\n"
                "# Keys: A-Z 0-9 up down left right space enter shift ctrl alt num0-num9 f1 ... or vkXX (hex), or none\n"
                "# Controller buttons: A B X Y LB RB LT RT START BACK LS RS DUP DDOWN DLEFT DRIGHT NONE;\n"
+               "#   by position, as on an Xbox pad: A is the bottom face button (Cross on PlayStation, B on Switch),\n"
+               "#   B the right one, X the left one, Y the top one; LB RB LT RT are L1 R1 L2 R2 (Switch: L R ZL ZR).\n"
                "#   several can share one control: p1_trigger_pad = RT A. A key or button can be on several controls.\n"
                "# up down left right move the gun sight; trigger fires, pump reloads, bomb throws a bomb.\n"
                "# Mice are set in the menu (Controls > Mice), not here.\n"
@@ -360,7 +675,8 @@ int bind_pad_count(int action) {
 const char* bind_pad_at(int action, int i) {
     int list[SRC_COUNT];
     const int n = pad_list(layout(action_pl(action)).pad[action_fb(action)], list);
-    return i >= 0 && i < n ? pad_src_name(list[i]) : pad_src_name(SRC_NONE);
+    // named as on that player's own controller (else the one used last)
+    return pad_src_label(i >= 0 && i < n ? list[i] : SRC_NONE, pad_player_style(action_pl(action)));
 }
 const char* bind_pad_name(int action) { return bind_pad_at(action, 0); }
 const char* bind_key_name(int action) { return key_name(g_b.key[action_pl(action)][action_fb(action)], true); }

@@ -40,7 +40,7 @@ SOURCE_PREFIXES = ("recomp/bbust2.toml", "recomp/runtime/", "tools/data/", "tool
                    "tools/sections.py", "tools/make_symbols.py", "tools/find_kernel_funcs.py",
                    "tools/make_func_table.py", "tools/make_recomp_header.py", "tools/fix_generated.py",
                    "tools/install/build_from_rom.py", "tools/install/product.py", "tools/install/rom_art.py",
-                   "tools/bios_seeds.txt",
+                   "tools/bios_seeds.txt", "tools/install/sdl/",
                    "LICENSE.md", "licenses/")
 NEVER_PACKAGE = (".bin", ".zip", ".bmp", ".wav", ".log", ".ini", ".exe", ".o")   # dumps, saves, ROM sets, builds
 PY_LIB_SKIP = {"test", "idlelib", "tkinter", "turtledemo", "ensurepip", "site-packages", "__pycache__", "lib2to3",

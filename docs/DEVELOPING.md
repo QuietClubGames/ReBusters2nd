@@ -67,7 +67,9 @@ The exe takes options for automated runs (the full list is at the top of `recomp
   a simulated bad connection and checks they end up identical to an ordinary run.
 - Environment variables for diagnostics are listed in `NOTES.md` and in ReBuriki's (`BBUST2_3DDUMP`,
   `BBUST2_LOG3D`, `BBUST2_SPRITES`, `BBUST2_RAMDUMP`, `BBUST2_POKE`, `BBUST2_WATCH`, `BBUST2_SAVETEST`,
-  `BBUST2_LOGVBL`, `BBUST2_TEST_HOLD` and others).
+  `BBUST2_LOGVBL`, `BBUST2_TEST_HOLD` and others). Controllers: `BBUST2_NO_SDL=1` reads Xbox pads through
+  XInput instead of SDL; `BBUST2_PAD_STYLE=ps4` (`ps3`, `ps5`, `switch`, `xbox`) names every pad's buttons that
+  way, for menu screenshots without the pad.
 
 ## Packaging
 

@@ -13,6 +13,7 @@
 #include "../netplay.h"
 #include "../audio_out.h"
 #include <mmsystem.h>
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdarg>
@@ -23,6 +24,8 @@
 static HWND g_wnd;
 static bool g_closing;
 static int g_hz, g_use_d3d;
+static uint32_t g_shown;            // frames shown (the menu keeps showing frames while the game is paused)
+static int g_gpu_in_use;           // the Graphics card setting Direct3D was started with
 static FeOptions g_opt;
 static LARGE_INTEGER g_freq;
 static std::atomic<uint64_t> g_activity;
@@ -66,6 +69,84 @@ static int display_hz() {
     DEVMODEA dm = {};
     dm.dmSize = sizeof dm;
     return EnumDisplaySettingsA(nullptr, ENUM_CURRENT_SETTINGS, &dm) ? (int)dm.dmDisplayFrequency : 0;
+}
+
+// ---------------------------------------------------------------- performance lines in the log
+// (From ReFury, 2026-12-03, after a Steam Deck report of a slow Enhanced mode: NOTES.md, "Slow Enhanced mode".)
+// Once at start, what the game runs on; then every 10 seconds of play one line: the speed, frames that came
+// late, and where each frame's time went (the game itself on the processor; drawing, including Present; the
+// graphics card's own time in Enhanced mode) with the picture settings in use. So a player's log tells whether
+// a slow PC is short of processor or of graphics card. (The pause menu stops the count.)
+static struct {
+    int frames, late;
+    double game, game_max, draw, draw_max, gpu, gpu_max;
+    int gpu_n, hd_w, hd_h, hd_samples, hd_frames;
+    LARGE_INTEGER start, last_in, last_out;
+} g_perf;
+
+void fe_perf_note_hd(int w, int h, int samples, float gpu_ms) {
+    g_perf.hd_w = w; g_perf.hd_h = h; g_perf.hd_samples = samples; g_perf.hd_frames++;
+    if (gpu_ms >= 0) { g_perf.gpu += gpu_ms; g_perf.gpu_max = std::max(g_perf.gpu_max, (double)gpu_ms); g_perf.gpu_n++; }
+}
+
+static double perf_ms(const LARGE_INTEGER& a, const LARGE_INTEGER& b) {
+    return (double)(b.QuadPart - a.QuadPart) * 1000.0 / (double)g_freq.QuadPart;
+}
+
+// Windows, or Proton / Wine (as on the Steam Deck), and the processor.
+static void perf_log_system() {
+    typedef const char* (*WineVer)(void);
+    const HMODULE nt = GetModuleHandleA("ntdll.dll");
+    const WineVer wine = nt ? (WineVer)(void*)GetProcAddress(nt, "wine_get_version") : nullptr;
+    char cpu[128] = "unknown";
+    DWORD size = sizeof cpu;
+    const LONG err = RegGetValueA(HKEY_LOCAL_MACHINE, "HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0",
+                                  "ProcessorNameString", RRF_RT_REG_SZ, nullptr, cpu, &size);
+    if (err != ERROR_SUCCESS) snprintf(cpu, sizeof cpu, "unknown (%ld)", (long)err);
+    const char* c = cpu;
+    while (*c == ' ') c++;
+    fe_log("system: %s, processor %s (%lu threads)", wine ? "Proton / Wine" : "Windows", c,
+           (unsigned long)GetActiveProcessorCount(ALL_PROCESSOR_GROUPS));
+    if (wine) fe_log("system: Wine %s", wine());
+}
+
+static void perf_frame(const LARGE_INTEGER& in, const LARGE_INTEGER& before_draw, const LARGE_INTEGER& after_draw) {
+    LARGE_INTEGER out;
+    QueryPerformanceCounter(&out);
+    if (ui_menu_wants_pause() || !g_opt.throttle) { memset(&g_perf, 0, sizeof g_perf); return; }
+    if (!g_perf.start.QuadPart) {
+        memset(&g_perf, 0, sizeof g_perf);
+        g_perf.start = g_perf.last_in = in;
+        g_perf.last_out = out;
+        return;
+    }
+    g_perf.frames++;
+    if (perf_ms(g_perf.last_in, in) > 25.0) g_perf.late++;   // shown for two refreshes or more
+    const double game = perf_ms(g_perf.last_out, in), draw = perf_ms(before_draw, after_draw);
+    g_perf.game += game; g_perf.game_max = std::max(g_perf.game_max, game);
+    g_perf.draw += draw; g_perf.draw_max = std::max(g_perf.draw_max, draw);
+    g_perf.last_in = in;
+    g_perf.last_out = out;                    // the game's own time for the next frame starts here
+    const double span = perf_ms(g_perf.start, in);
+    if (span < 10000.0) return;
+    char hd[220] = "Original graphics";
+    if (g_perf.hd_frames * 2 > g_perf.frames) {
+        static const char* const quality[] = {"Auto", "Performance", "Balanced", "High", "Ultra", "Extreme", "Low"};
+        static const char* const filter[] = {"Sharp", "Smooth", "Scanlines", "CRT", "CRT (curved)"};
+        static const char* const shape[] = {"4:3", "stretched", "whole-number 4:3", "widescreen"};
+        const int q = g_settings.quality, f = g_settings.filter, a = g_settings.aspect;
+        char gpu[80] = "graphics card time not known";
+        if (g_perf.gpu_n) snprintf(gpu, sizeof gpu, "graphics card %.1f ms (max %.1f)", g_perf.gpu / g_perf.gpu_n, g_perf.gpu_max);
+        snprintf(hd, sizeof hd, "%s; Enhanced %dx%d, %dx anti-aliasing, quality %s, filter %s, %s", gpu, g_perf.hd_w,
+                 g_perf.hd_h, g_perf.hd_samples, q >= 0 && q < 7 ? quality[q] : "?", f >= 0 && f < 5 ? filter[f] : "?",
+                 a >= 0 && a < 4 ? shape[a] : "?");
+    }
+    fe_log("[perf] %.1f fps, %d late; game %.1f ms (max %.1f), drawing %.1f ms (max %.1f); %s",
+           g_perf.frames * 1000.0 / span, g_perf.late, g_perf.game / g_perf.frames, g_perf.game_max,
+           g_perf.draw / g_perf.frames, g_perf.draw_max, hd);
+    memset(&g_perf, 0, sizeof g_perf);
+    g_perf.start = g_perf.last_in = in;
+    g_perf.last_out = out;
 }
 
 // ---------------------------------------------------------------- settings / start-up
@@ -354,7 +435,9 @@ void fe_window_open(void) {
     mice_register(g_wnd);
     g_hz = getenv("BBUST2_FORCE_HZ") ? atoi(getenv("BBUST2_FORCE_HZ")) : display_hz();
     g_use_d3d = getenv("BBUST2_FORCE_GDI") ? 0 : d3d_init(g_wnd, g_hz, g_settings.gpu);
+    g_gpu_in_use = g_settings.gpu;
     fe_log("video: display %d Hz, drawing with %s", g_hz, g_use_d3d ? "Direct3D 11" : "GDI");
+    perf_log_system();
     pad_init();
     menu_host_init();                // applies the settings (full screen, filter, pacing...)
     if (g_opt.scale > 0 && g_settings.display_mode == DISPLAY_WINDOW)      // --scale N for this run
@@ -391,7 +474,42 @@ static void present_gdi(const uint32_t* rgb, int w, int h) {
     ReleaseDC(g_wnd, dc);
 }
 
+// The Graphics card setting (menu, Display page) takes effect at once: Direct3D is shut down and started again on
+// the chosen card, the same way as after a lost device (the renderers rebuild on the new device by themselves).
+// If that card can't be used, the one before is started again and the setting goes back to it.
+// (From ReFury, 2026-12-03.)
+static void switch_gpu() {
+    const int from = g_gpu_in_use, to = g_settings.gpu;
+    g_gpu_in_use = to;
+    d3d_shutdown();
+    if (d3d_init(g_wnd, g_hz, to)) {
+        fe_log("video: graphics card changed (%s)", to == 0 ? "automatic" : d3d_gpu_name(to - 1));
+    } else if (d3d_init(g_wnd, g_hz, from)) {
+        fe_log("video: couldn't start the chosen graphics card; back on the one before");
+        g_settings.gpu = g_gpu_in_use = from;
+        fe_toast("That graphics card couldn't be used: kept the one before");
+    } else {
+        fe_log("video: Direct3D failed for good, drawing with GDI (no menu)");
+        g_use_d3d = 0;
+        return;
+    }
+    video_set_pacing(g_pacing);
+    if (g_mode == DISPLAY_EXCLUSIVE) g_reclaim_exclusive = true;
+}
+
 static void present(const uint32_t* rgb, int w, int h) {
+    // Tests: BBUST2_GPU_AT="frame:card,..." sets the Graphics card setting at those displayed frames, as the
+    // menu does (0 = automatic, 1.. = the menu's list).
+    if (const char* at = getenv("BBUST2_GPU_AT")) {
+        for (const char* p = at; *p;) {
+            unsigned f = 0; int card = 0, n = 0;
+            if (sscanf(p, "%u:%d%n", &f, &card, &n) != 2) break;
+            if (f == g_shown) { g_settings.gpu = card; fe_log("test: graphics card setting %d at displayed frame %u", card, f); }
+            p += n;
+            if (*p == ',') p++;
+        }
+    }
+    if (g_use_d3d && g_settings.gpu != g_gpu_in_use) switch_gpu();
     if (g_reclaim_exclusive) {
         g_reclaim_exclusive = false;
         if (g_mode == DISPLAY_EXCLUSIVE && g_use_d3d) d3d_set_exclusive(1, MonitorFromWindow(g_wnd, MONITOR_DEFAULTTONEAREST));
@@ -543,7 +661,6 @@ static void menu_test_tick() {
 // "N:key,N:key,...": press keys (esc tab enter up down left right q e f9 f11, or a hex VK code) at displayed
 // frame N, through the same queue the window's key presses go to. Displayed frames keep counting while the
 // menu has the game paused.
-static uint32_t g_shown;
 static void test_keys_tick() {
     if (!g_opt.test_keys) return;
     static const struct { const char* n; int vk; } names[] = {
@@ -566,6 +683,8 @@ static void test_keys_tick() {
 
 // ---------------------------------------------------------------- one displayed frame
 static void one_frame(const uint32_t* rgb, int w, int h) {
+    LARGE_INTEGER t_in;
+    QueryPerformanceCounter(&t_in);
     g_activity++;
     g_shown++;
     test_keys_tick();
@@ -581,8 +700,12 @@ static void one_frame(const uint32_t* rgb, int w, int h) {
     prev = now;
     pad_poll();
     menu_host_frame(dt);
+    LARGE_INTEGER t_draw, t_drawn;
+    QueryPerformanceCounter(&t_draw);
     present(rgb, w, h);
+    QueryPerformanceCounter(&t_drawn);
     wait_frame();
+    perf_frame(t_in, t_draw, t_drawn);
     // frame rate shown by the overlay counter (smoothed)
     static LARGE_INTEGER last_fps;
     QueryPerformanceCounter(&now);
@@ -636,8 +759,8 @@ int fe_dialog_frame(const char* title, const char* body, const char* key, const 
     static uint32_t prev_held = ~0u;
     const uint32_t held = pad_held_all(), pressed = held & ~prev_held;
     prev_held = held;
-    if (pressed & (1u << SRC_A)) result = 1;
-    if (pressed & (1u << SRC_B)) result = 2;
+    if (pressed & (1u << pad_menu_ok_src())) result = 1;
+    if (pressed & (1u << pad_menu_back_src())) result = 2;
     ui_dialog(title, body, key, label);
     ui_update(dt);
     g_blit_dim = g_blit_blur = 0.75f;

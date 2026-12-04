@@ -74,7 +74,17 @@ ACCESS(aspect, aspect)
 ACCESS(hud_edges, hud_edges)
 ACCESS(wide_2d, wide_2d)
 static int widescreen_on(void) { return g_settings.aspect == ASPECT_WIDE; }
-ACCESS(quality, quality)
+// Quality: the menu lists Low second (after Auto); settings.ini stores it as 6 (QUALITY_LOW), after Extreme.
+static const int k_quality_order[] = {QUALITY_AUTO, QUALITY_LOW, QUALITY_PERFORMANCE, QUALITY_BALANCED, QUALITY_HIGH,
+                                      QUALITY_ULTRA, QUALITY_EXTREME};
+static int get_quality(void) {
+    for (int i = 0; i < 7; i++) if (k_quality_order[i] == g_settings.quality) return i;
+    return 0;
+}
+static void set_quality(int v) {
+    g_settings.quality = v >= 0 && v < 7 ? k_quality_order[v] : QUALITY_AUTO;
+    if (H) H->settings_changed();
+}
 ACCESS(filter, filter)
 ACCESS(pacing, pacing)
 ACCESS(gpu, gpu)
@@ -209,7 +219,7 @@ static const char* const k_aspect[] = {"Arcade 4:3", "Stretch to fill", "4:3, wh
 static const char* const k_hud[] = {"Arcade position", "Screen edges"};
 static const char* const k_wide2d[] = {"Arcade 4:3", "Widened"};
 static const char* const k_graphics[] = {"Enhanced", "Original arcade"};
-static const char* const k_quality[] = {"Auto (keeps 60 fps)", "Performance  2\xC3\x97", "Balanced  3\xC3\x97",
+static const char* const k_quality[] = {"Auto (keeps 60 fps)", "Low  1\xC3\x97, no smoothing", "Performance  2\xC3\x97", "Balanced  3\xC3\x97",
                                         "High  4\xC3\x97", "Ultra  6\xC3\x97", "Extreme  8\xC3\x97"};
 static const char* const k_filter[] = {"Sharp", "Smooth", "Scanlines", "CRT", "CRT (curved)"};
 static const char* const k_gun_border[] = {"Off", "Thin", "Medium", "Thick"};
@@ -277,10 +287,10 @@ static const Item k_display[] = {
     DCHOICE("Monitor", "Which display to use for full screen (and to place the window on).", get_monitor, set_monitor, count_monitors, name_monitor, nullptr),
     CHOICE("Picture shape", "The arcade monitor was 4:3: keep that shape, stretch it to fill the screen, or keep it at a whole-number scale.", get_aspect, set_aspect, k_aspect, nullptr),
     CHOICE("Graphics", "Enhanced redraws the 3D on your graphics card at high resolution. F9 switches while playing.", get_graphics, set_graphics, k_graphics, nullptr),
-    CHOICE("Quality", "Auto picks the sharpest setting your PC can hold at full speed and steps down if it ever can't.", get_quality, set_quality, k_quality, enhanced_on),
+    CHOICE("Quality", "Auto starts sharp and steps down by itself if your graphics card can't keep full speed. Low is the arcade's own resolution with no edge smoothing, for handhelds such as the Steam Deck.", get_quality, set_quality, k_quality, enhanced_on),
     CHOICE("Screen filter", "Sharp, smooth, simple scanlines, or the look of an arcade monitor: CRT (flat) or CRT (curved, like the tube's glass).", get_filter, set_filter, k_filter, nullptr),
     CHOICE("Frame pacing", "Arcade speed is the board's own rate. Vsync is smoother on 60 Hz screens but 1% fast.", get_pacing, set_pacing, k_pacing, nullptr),
-    DCHOICE("Graphics card", "For PCs with more than one. Takes effect after Restart game (System).", get_gpu, set_gpu, count_gpus, name_gpu, nullptr),
+    DCHOICE("Graphics card", "For PCs with more than one. Changes straight away.", get_gpu, set_gpu, count_gpus, name_gpu, nullptr),
     CHOICE("Light-gun border", "A white frame round the picture, which PC light guns such as Sinden need to find the screen.", get_gun_border, set_gun_border, k_gun_border, nullptr),
     TOGGLE("Frame rate counter", "Shows frames per second in the corner of the screen.", get_fps, set_fps),
 };
@@ -294,7 +304,7 @@ static const Item k_controls[] = {
     INFO("Guns with a mouse", "By default left fires, right reloads, middle throws a bomb; side buttons coin and Start. Change them: Show, Mouse buttons.", info_mice),
     SLIDER_EN("Mouse speed", "How far the sight moves per mouse movement. Light guns and tablets point directly.", get_mouse_speed, set_mouse_speed, 25, 400, 25, mice_each),
     ACTION("Choose mice again", "Forget which mouse is whose; each one's next click takes the next free gun again.", act_reassign_mice, mice_each),
-    INFO("Controllers", "Xbox controllers: the first one connected is player 1, the second player 2, the third player 3.", info_controllers),
+    INFO("Controllers", "Most controllers work: Xbox, PlayStation, Switch, 8BitDo, arcade sticks, USB pads. The first one connected is player 1, the second player 2, the third player 3.", info_controllers),
     CHOICE("Player", "Whose keys and buttons to change. Each row shows the keyboard key, then the controller buttons.", get_player, set_player, k_player, nullptr),
     CHOICE("Control scheme", "Ready-made controller layouts. Change any control and this becomes Custom, which is kept for you.", get_scheme, set_scheme, k_scheme, nullptr),
     CHOICE("Show", "The controls come in three groups: the gun, the cabinet and sticks, and what each mouse button does.", get_view, set_view, k_view, nullptr),
@@ -595,15 +605,27 @@ static void text_c(float cx, float y, int font, uint32_t col, const char* s) { u
 static void text_r(float rx, float y, int font, uint32_t col, const char* s) { uip_text(rx - uip_text_w(font, s), y, font, col, s); }
 static float vcenter(float y, float h, int font) { return y + (h - uip_line_h(font)) / 2; }
 
-// a controller button drawn like the real thing: coloured face buttons, dark shoulder buttons
+// a controller button drawn like the real thing: coloured face buttons (Xbox letters; PlayStation's symbols in
+// their colours on a dark button; a Switch pad's plain dark letters), dark shoulder buttons
 static float button_glyph(float x, float cy, const char* name, float a, int right_align) {
-    uint32_t face = 0;
-    if (!strcmp(name, "A")) face = 0x5DBB63FFu;
-    else if (!strcmp(name, "B")) face = 0xE05C5CFFu;
-    else if (!strcmp(name, "X")) face = 0x4A90E2FFu;
-    else if (!strcmp(name, "Y")) face = 0xE8C447FFu;
+    uint32_t face = 0, sym = 0;
+    const bool plain = H->pad_plain_letters && H->pad_plain_letters();
+    if (!strcmp(name, PAD_LABEL_CROSS)) sym = 0x8FB4F0FFu;
+    else if (!strcmp(name, PAD_LABEL_CIRCLE)) sym = 0xF0767AFFu;
+    else if (!strcmp(name, PAD_LABEL_SQUARE)) sym = 0xE59AD2FFu;
+    else if (!strcmp(name, PAD_LABEL_TRIANGLE)) sym = 0x4FD1B0FFu;
+    else if (!strcmp(name, "A")) face = plain ? 1 : 0x5DBB63FFu;
+    else if (!strcmp(name, "B")) face = plain ? 1 : 0xE05C5CFFu;
+    else if (!strcmp(name, "X")) face = plain ? 1 : 0x4A90E2FFu;
+    else if (!strcmp(name, "Y")) face = plain ? 1 : 0xE8C447FFu;
     float h = 32, w;
-    if (face) {
+    if (sym || face == 1) {          // a round dark button with a coloured symbol (or a white letter)
+        w = h;
+        if (right_align) x -= w;
+        uip_rect(x, cy - h / 2, w, h, h / 2, fade(0x2A2D38FFu, a), fade(0x1C1E26FFu, a), 1, fade(0xFFFFFF2Eu, a), 0);
+        const int font = sym ? UI_FONT_BODY : UI_FONT_SMALL;
+        text_c(x + w / 2, vcenter(cy - h / 2, h, font), font, fade(sym ? sym : COL_TEXT, a), name);
+    } else if (face) {
         w = h;
         if (right_align) x -= w;
         uip_rect(x, cy - h / 2, w, h, h / 2, fade(face, a), fade(mix(face, 0x000000FFu, 0.25f), a), 0, 0, 0);
@@ -628,8 +650,11 @@ static float key_glyph(float x, float cy, const char* name, float a) {
     return w;
 }
 
+// an Xbox button name as printed on the controller in use (Cross, L1...)
+static const char* pad_label(const char* xbox_name) { return H->pad_label ? H->pad_label(xbox_name) : xbox_name; }
+
 static float hint(float x, float cy, const char* glyph_pad, const char* glyph_key, const char* label, float a) {
-    float w = g_device == UI_DEV_PAD ? button_glyph(x, cy, glyph_pad, a, 0) : key_glyph(x, cy, glyph_key, a);
+    float w = g_device == UI_DEV_PAD ? button_glyph(x, cy, pad_label(glyph_pad), a, 0) : key_glyph(x, cy, glyph_key, a);
     uip_text(x + w + 10, vcenter(cy - 16, 32, UI_FONT_SMALL), UI_FONT_SMALL, fade(COL_TEXT_DIM, a), label);
     return w + 10 + uip_text_w(UI_FONT_SMALL, label) + 34;
 }
@@ -684,7 +709,7 @@ static void draw_menu(float vw, float vh) {
         add_hit(tx - 6, ty, lw + 12, 36, HIT_TAB_STEP, -1);
         if (hovered(HIT_TAB_STEP, -1)) hover_glow(tx - 6, ty, lw + 12, 36, 8, a);
     }
-    float lead = g_device == UI_DEV_PAD ? button_glyph(tx, ty + 18, "LB", a, 0) : key_glyph(tx, ty + 18, "Q", a);
+    float lead = g_device == UI_DEV_PAD ? button_glyph(tx, ty + 18, pad_label("LB"), a, 0) : key_glyph(tx, ty + 18, "Q", a);
     tx += lead + 26;
     for (int i = 0; i < NSECT; i++) {
         tab_w[i] = uip_text_w(UI_FONT_HEAD, k_sections[i].name);
@@ -695,7 +720,7 @@ static void draw_menu(float vw, float vh) {
         uip_text(tx, vcenter(ty, 36, UI_FONT_HEAD), UI_FONT_HEAD, fade(c, a), k_sections[i].name);
         tx += tab_w[i] + 44;
     }
-    if (g_device == UI_DEV_PAD) button_glyph(tx - 18, ty + 18, "RB", a, 0);
+    if (g_device == UI_DEV_PAD) button_glyph(tx - 18, ty + 18, pad_label("RB"), a, 0);
     else {
         const float ew = key_glyph_w("E");
         add_hit(tx - 24, ty, ew + 12, 36, HIT_TAB_STEP, 1);
