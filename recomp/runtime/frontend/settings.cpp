@@ -17,9 +17,13 @@ void settings_defaults(Settings* s) {
     s->wide_2d = 1;
     s->volume = 100;
     s->gun_speaker = 1;            // quiet: see l7a1045.cpp, k_out_mix
+    s->bg_sound = 1;               // as before: the sound carries on behind other windows
+    s->bg_pause = 0;               // off: the owner doesn't want the game stopping by itself (System page to turn on)
+    s->menu_mouse = 1;             // on (owner, 2026-12-04): the players hold a mouse or a gun
     s->region = REGION_USA;        // English by default; Japanese stays selectable
     s->online_delay = 2;
     s->online_port = 7600;
+    s->save_slot = 1;
     s->mouse_speed = 100;
     s->stick_speed = 100;
     s->mouse_fire = 0; s->mouse_reload = 1; s->mouse_bomb = 2; s->mouse_coin = 3; s->mouse_start = 4;
@@ -55,9 +59,14 @@ static const struct { const char* key; size_t ofs; int lo, hi; } k_fields[] = {
     {"volume", offsetof(Settings, volume), 0, 100},
     {"mute", offsetof(Settings, mute), 0, 1},
     {"gun_speaker", offsetof(Settings, gun_speaker), 0, 2},
+    {"sound_in_background", offsetof(Settings, bg_sound), 0, 1},
+    {"pause_in_background", offsetof(Settings, bg_pause), 0, 1},
+    {"menu_style", offsetof(Settings, menu_style), 0, 1},
+    {"menu_mouse", offsetof(Settings, menu_mouse), 0, 1},
     {"region", offsetof(Settings, region), 0, REGION_COUNT - 1},
     {"online_delay", offsetof(Settings, online_delay), 0, 6},
     {"online_port", offsetof(Settings, online_port), 1024, 65535},
+    {"save_slot", offsetof(Settings, save_slot), 1, 8},
     {"mice", offsetof(Settings, mice), 0, 1},
     {"mouse_speed", offsetof(Settings, mouse_speed), 25, 400},
     {"stick_speed", offsetof(Settings, stick_speed), 25, 300},
@@ -81,6 +90,15 @@ static void set_address(Settings* s, const char* v) {
 }
 void settings_set_address(Settings* s, const char* v) { set_address(s, v); }
 
+// Sound output: a device name (spaces and all; control characters and the line's end left out).
+void settings_set_audio_device(Settings* s, const char* v) {
+    size_t n = 0;
+    for (; *v && *v != '\r' && *v != '\n' && n + 1 < sizeof s->audio_device; v++)
+        if ((unsigned char)*v >= 32) s->audio_device[n++] = *v;
+    while (n && s->audio_device[n - 1] == ' ') n--;
+    s->audio_device[n] = 0;
+}
+
 static int set_field(Settings* s, const char* key, int v) {
     for (auto& f : k_fields)
         if (!strcmp(key, f.key)) {
@@ -97,6 +115,12 @@ int settings_set(Settings* s, const char* kv) {
     int v;
     char text[128];
     if (sscanf(kv, " %63[^= ] = %127s", key, text) == 2 && !strcmp(key, "online_address")) { set_address(s, text); return 1; }
+    if (sscanf(kv, " %63[^= ] =", key) == 1 && !strcmp(key, "sound_output")) {
+        const char* t = strchr(kv, '=') + 1;
+        while (*t == ' ') t++;
+        settings_set_audio_device(s, t);
+        return 1;
+    }
     if (sscanf(kv, " %63[^= ] = %d", key, &v) != 2) return 0;
     return set_field(s, key, v);
 }
@@ -120,6 +144,7 @@ int settings_save(const Settings* s, const char* path) {
                "# region: 0 Japan (Japanese), 1 USA (English), 2 World (English)\n");
     for (auto& k : k_fields) fprintf(f, "%s = %d\n", k.key, *(const int*)((const char*)s + k.ofs));
     if (s->online_address[0]) fprintf(f, "online_address = %s\n", s->online_address);
+    if (s->audio_device[0]) fprintf(f, "sound_output = %s\n", s->audio_device);
     fclose(f);
     return 1;
 }

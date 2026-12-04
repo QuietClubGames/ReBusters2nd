@@ -41,6 +41,10 @@ static int g_need_resize;
 static HWND wnd;
 static UINT sync_interval;
 static HdDrawFn g_hd_draw;
+static ID3D11Texture2D* prev_tex;            // the filter preview card's picture (uip_preview), its size in pixels
+static ID3D11RenderTargetView* prev_rtv;
+static ID3D11ShaderResourceView* prev_srv;
+static int prev_w, prev_h;
 
 template <class T> static void rel(T*& p) { if (p) { p->Release(); p = nullptr; } }
 
@@ -89,8 +93,11 @@ static const char k_shader[] =
     "  c = lerp(c, g.xxx, dim * 0.5); c *= 1 - dim * 0.55;\n"
     "  return float4(c, 1); }\n";
 
+ID3D11ShaderResourceView* d3d_preview_srv(void) { return prev_srv; }
+
 static void release_views() {
     rel(srv); rel(tex); rel(scratch_srv); rel(scratch); rel(rtv); rel(back_tex);
+    rel(prev_srv); rel(prev_rtv); rel(prev_tex); prev_w = prev_h = 0;
     tex_w = tex_h = scratch_w = scratch_h = 0;
 }
 
@@ -420,6 +427,60 @@ static void draw_gun_border(int px, int py, int pw, int ph, int b) {
     g_blit_dim = dim; g_blit_blur = blur; g_blit_scan = scan;
 }
 
+// Save states (fe_slots.cpp): the picture of the frame being saved, before the menu or a screen filter goes on it.
+static void grab_picture(bool hd, const uint32_t* rgb, int w, int h, int px, int py, int pw, int ph) {
+    const float aspect = ph > 0 ? (float)pw / (float)ph : 4.0f / 3.0f;
+    if (!hd) { slots_take_picture((const uint8_t*)rgb, w * 4, w, h, aspect); return; }
+    D3D11_TEXTURE2D_DESC td;
+    back_tex->GetDesc(&td);
+    if (pw <= 0 || ph <= 0 || px < 0 || py < 0 || (UINT)(px + pw) > td.Width || (UINT)(py + ph) > td.Height) { slots_take_picture(nullptr, 0, 0, 0, 1); return; }
+    td.Width = (UINT)pw; td.Height = (UINT)ph;
+    td.Usage = D3D11_USAGE_STAGING; td.BindFlags = 0; td.CPUAccessFlags = D3D11_CPU_ACCESS_READ; td.MiscFlags = 0;
+    ID3D11Texture2D* st = nullptr;
+    if (FAILED(dev->CreateTexture2D(&td, nullptr, &st))) { slots_take_picture(nullptr, 0, 0, 0, 1); return; }
+    D3D11_BOX box = {(UINT)px, (UINT)py, 0, (UINT)(px + pw), (UINT)(py + ph), 1};
+    ctx->CopySubresourceRegion(st, 0, 0, 0, 0, back_tex, 0, &box);
+    D3D11_MAPPED_SUBRESOURCE m;
+    if (SUCCEEDED(ctx->Map(st, 0, D3D11_MAP_READ, 0, &m))) {
+        slots_take_picture((const uint8_t*)m.pData, (int)m.RowPitch, pw, ph, aspect);
+        ctx->Unmap(st, 0);
+    } else slots_take_picture(nullptr, 0, 0, 0, 1);
+    st->Release();
+}
+
+// The filter preview card (menu, Picture > Screen filter): the paused game close up, through the screen filter
+// as it is set, without the menu's darkening. Close up so the filter can be seen at the card's size: the
+// card shows the middle of the picture at 1.6 screen pixels per arcade line (at 1080 lines; more on bigger
+// screens), so scanlines, the CRT's beams and its stripes look as they do full screen. (From ReFury 0.1.10.)
+static void draw_preview(ID3D11ShaderResourceView* picture, bool linear, int pw, int ph) {
+    int cw, ch;
+    ui_d3d_preview_size(&cw, &ch);
+    if (cw <= 8 || ch <= 8 || pw <= 0 || ph <= 0) return;
+    if (cw != prev_w || ch != prev_h || !prev_tex) {
+        rel(prev_srv); rel(prev_rtv); rel(prev_tex); prev_w = prev_h = 0;
+        D3D11_TEXTURE2D_DESC td = {};
+        td.Width = (UINT)cw; td.Height = (UINT)ch; td.MipLevels = 1; td.ArraySize = 1;
+        td.Format = DXGI_FORMAT_B8G8R8A8_UNORM; td.SampleDesc.Count = 1; td.Usage = D3D11_USAGE_DEFAULT;
+        td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+        if (FAILED(dev->CreateTexture2D(&td, nullptr, &prev_tex)) || FAILED(dev->CreateRenderTargetView(prev_tex, nullptr, &prev_rtv)) ||
+            FAILED(dev->CreateShaderResourceView(prev_tex, nullptr, &prev_srv))) { rel(prev_srv); rel(prev_rtv); rel(prev_tex); return; }
+        prev_w = cw; prev_h = ch;
+    }
+    const float scale = (float)buf_h / 1080.0f;
+    const int fh = (int)(1.6f * 448 * (scale > 1 ? scale : 1) + 0.5f), fw = (int)((float)fh * (float)pw / (float)ph + 0.5f);
+    const int fx = cw / 2 - fw / 2, fy = ch / 2 - (int)(fh * 0.55f);     // (a little below the middle)
+    const float keep_dim = g_blit_dim, keep_blur = g_blit_blur;
+    ID3D11RenderTargetView* keep_rtv = rtv;
+    g_blit_dim = g_blit_blur = 0;
+    rtv = prev_rtv;
+    static const FLOAT black[4] = {0, 0, 0, 1};
+    ctx->ClearRenderTargetView(prev_rtv, black);
+    draw_picture(picture, linear, fx, fy, fw, fh);
+    rtv = keep_rtv;
+    g_blit_dim = keep_dim; g_blit_blur = keep_blur;
+    ctx->OMSetRenderTargets(1, &rtv, nullptr);
+}
+
 int d3d_present(const uint32_t* rgb, int w, int h) {
     if (!swap || !follow_resize()) return 0;
     int px, py, pw, ph;
@@ -438,12 +499,14 @@ int d3d_present(const uint32_t* rgb, int w, int h) {
         ctx->OMSetRenderTargets(1, &rtv, nullptr);
         if (hd) { px = hx; py = hy; pw = hw; ph = hh; }     // the filters below cover what was drawn
     }
+    if (slots_picture_wanted()) grab_picture(hd, rgb, w, h, px, py, pw, ph);
     if (!hd) {
         if (!ensure_texture(tex, srv, tex_w, tex_h, w, h, true)) return 0;
         D3D11_MAPPED_SUBRESOURCE m;
         if (FAILED(ctx->Map(tex, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) return 0;
         for (int y = 0; y < h; y++) memcpy((uint8_t*)m.pData + (size_t)y * m.RowPitch, rgb + (size_t)y * w, (size_t)w * 4);
         ctx->Unmap(tex, 0);
+        draw_preview(srv, false, pw, ph);
         draw_picture(srv, false, px, py, pw, ph);
     } else if (g_blit_dim > 0 || g_blit_blur > 0 || g_blit_scan > 0 || g_blit_crt) {
         // filters on top of the high-resolution picture: copy its area out and draw it back through the shader
@@ -451,6 +514,7 @@ int d3d_present(const uint32_t* rgb, int w, int h) {
             D3D11_BOX box = {(UINT)px, (UINT)py, 0, (UINT)(px + pw), (UINT)(py + ph), 1};
             ctx->OMSetRenderTargets(0, nullptr, nullptr);
             ctx->CopySubresourceRegion(scratch, 0, 0, 0, 0, back_tex, 0, &box);
+            draw_preview(scratch_srv, true, pw, ph);
             draw_picture(scratch_srv, true, px, py, pw, ph);
         }
     }

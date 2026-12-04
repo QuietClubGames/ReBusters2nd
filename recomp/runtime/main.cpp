@@ -34,6 +34,7 @@
 // shows a message box.
 //
 // Window keys: Tab / Esc menu (or Back + Start on a pad), Alt+Enter / F11 full screen, F2 Test, 9 Service.
+#include "savefile.h"
 #include "product.h"
 #include <chrono>
 #include <cstdio>
@@ -165,6 +166,14 @@ static void start_profiler() {
 }
 #endif
 
+// The game runs from here. Everything below this function's frame on the native stack is the game's (the
+// recompiled functions and the hardware code they call): a save state file holds that part of the stack
+// (savefile.cpp), so it needs to know where it starts.
+__attribute__((noinline)) static void run_game() {
+    savefile_set_stack_top(__builtin_frame_address(0));
+    func_80008000(g_ram, &g_ctx);   // the game entry point the BIOS starts (cart header +0x5C)
+}
+
 int main(int argc, char** argv) {
 #ifdef _WIN32
     log_to_file_if_no_console();
@@ -190,7 +199,7 @@ int main(int argc, char** argv) {
     bool netplay = false;
     for (int i = 1; i < argc; i++) {
         auto arg = [&](const char* name) { return !strcmp(argv[i], name) && i + 1 < argc; };
-        if (arg("--frames")) cfg.max_frames = (uint32_t)atoi(argv[++i]);
+        if (arg("--frames")) { cfg.max_frames = (uint32_t)atoi(argv[++i]); fe.test_run = true; }
         else if (arg("--ticks-per-frame")) cfg.ticks_per_frame = (uint32_t)atoi(argv[++i]);
         else if (arg("--io-log")) cfg.io_log_limit = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--trace-io")) cfg.trace_io = 1;
@@ -286,6 +295,11 @@ int main(int argc, char** argv) {
 #ifdef _WIN32
     start_profiler();
 #endif
-    func_80008000(g_ram, &g_ctx);   // the game entry point the BIOS starts (cart header +0x5C)
+    {   // Tests (save files): BBUST2_STACK_SHIFT=n starts the game n bytes deeper on the stack, as another run might.
+        const char* e = getenv("BBUST2_STACK_SHIFT");
+        volatile uint8_t* pad = (volatile uint8_t*)__builtin_alloca(e ? (strtoul(e, nullptr, 10) & ~15ul) + 16 : 16);
+        pad[0] = 0;
+    }
+    run_game();
     hw_fatal("game entry point returned");
 }

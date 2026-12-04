@@ -46,6 +46,7 @@ An unofficial PC version of SNK and ADK's 1998 Hyper Neo Geo 64 light-gun shoote
 - [Guns, mice and controllers](#guns-mice-and-controllers)
 - [Two or three players](#two-or-three-players)
 - [The menu](#the-menu)
+- [Save states](#save-states)
 - [Arcade settings](#arcade-settings)
 - [Playing online (experimental)](#playing-online-experimental)
 - [Your files](#your-files)
@@ -64,6 +65,7 @@ An unofficial PC version of SNK and ADK's 1998 Hyper Neo Geo 64 light-gun shoote
 | **Controllers** | **Most pads work**: Xbox, PlayStation, Switch, 8BitDo, arcade sticks and other USB pads (through SDL), for all three players, with the buttons named as on your pad. The stick aims faster the further you push it, two ready-made layouts, full remapping. |
 | **Sharper 3D** | The 3D is redrawn on your graphics card at your screen's resolution. Or keep the original picture (F9 switches). |
 | **Your screen, your way** | Window, borderless or exclusive full screen; 4:3, stretched or pixel-perfect scaling; sharp, smooth, scanlines, or the look of an arcade monitor (**CRT**, flat or curved). |
+| **Save states** | Eight slots with a picture of each moment. Quick save F5, quick load F8, undo a load with F4; on a controller, hold Back with a bumper. They survive quitting the game. |
 | **Arcade settings in a menu** | Free play, a two- or three-gun cabinet, difficulty, blood and gore, language, demo sound, coin prices. |
 | **Online co-op (experimental)** | Two players over the internet or a home network, with rollback. See [Playing online](#playing-online-experimental). |
 | **Native** | Not an emulator: the arcade code is recompiled into a Windows program. |
@@ -122,7 +124,7 @@ asks whether to keep your settings, and removes only the game's own files.
 ## How to play
 
 1. Start the game from its shortcut. It boots like the arcade machine, into the story and the title.
-2. **Insert a coin**, then press **Start**. With **Free play** on (menu, Game page), Start alone is enough.
+2. **Insert a coin**, then press **Start**. With **Free play** on (menu, System page), Start alone is enough.
 3. Point at the monsters and shoot. When the gun is empty the game tells you to **reload** (pump): right
    click. A **bomb** (middle click) clears the screen when you're surrounded.
 
@@ -210,7 +212,7 @@ the Standard scheme.
 ## Two or three players
 
 The arcade machine came as a **two-gun or a three-gun cabinet**, and the operator told the game which. In
-ReBusters 2nd that is **Game → Players** in the menu. New installs start at **Three**. If a third player can't
+ReBusters 2nd that is **System → Players** in the menu. New installs start at **Three**. If a third player can't
 join (for example with save data from an older version, or one copied from elsewhere), set it to Three.
 
 **Free play** is a separate setting on the same page: with it on, each player just presses their Start, no
@@ -218,31 +220,57 @@ coins needed.
 
 ## The menu
 
-<img src="docs/images/menu.png" alt="The pause menu's Game page" width="400" align="right">
+<img src="docs/images/menu_list.png" alt="The pause menu, choosing a section" width="420" align="right">
 
 Press **Tab** or **Esc** on the keyboard, or **Back + Start** on a controller. The game pauses while the menu
-is open. Its backdrop is the game's title screen, made from your ROMs.
+is open. The sections are down the left, on a purple strip with the game's logo (taken from your ROMs).
 
-| | Mouse | Controller | Keyboard |
+It works in two steps: choose a section, go in, change things, come back. While you choose, the section's
+settings show dimmed on the right; once you go in, they light up.
+
+| | Controller | Keyboard | Mouse |
 |---|---|---|---|
-| Move | Point at a row (or the wheel) | D-pad or stick | Arrow keys |
-| Choose / change | Click (‹ › step a value back and forth) | A (PlayStation: Cross; Switch: A) | Enter |
-| Back | Right click | B (PlayStation: Circle; Switch: B) | Esc |
-| Switch pages | Click the page's name | LB / RB (L1 / R1, L / R) | Q / E |
-| Close | Right click | Start | Tab |
+| Choose a section | D-pad or stick up / down | Arrow keys | Click it |
+| Go in | A (or right) | Enter | Click it |
+| Choose a setting / change it | Up / down, then left / right or A | Arrows, Enter | Point at it, click (‹ › step a value) |
+| Come back to the sections | B | Esc | Right click |
+| Jump to the next section | LB / RB | Q / E | |
+| Back to the game | B on the sections, or Start | Esc on the sections, or Tab | Click RESUME |
 
-Whatever the pointer is over lights up softly, so you can see what a click will do.
+On a PlayStation pad A is Cross, B is Circle and LB / RB are L1 / R1; on a Switch pad they are A, B and L / R.
+What each button does right now is always along the bottom of the menu, and with the mouse those hints are
+buttons too.
 
 <br clear="right">
 
-| Page | What's there |
+<img src="docs/images/hints.png" alt="The hints along the bottom: keyboard, then controller" width="820">
+
+*The hints along the bottom while choosing a section and inside one: keyboard above, controller below.*
+
+Hold **Y** (Triangle; **P** on the keyboard, or the middle mouse button) to **peek**: the menu fades away and
+the paused game shows full size with the settings as they are now; let go and the menu comes back where it was.
+
+The mouse works in the menu from the start. If you'd rather it didn't (say a light gun moves the pointer),
+turn off **System > Menu mouse**. Prefer the old way, where LB / RB change the section and the settings are
+chosen straight away? **System > Menu style: Quick**.
+
+<img src="docs/images/menu.png" alt="The Picture page, with the screen filter's preview card" width="400"> <img src="docs/images/peek.png" alt="Peek: the menu faded away, the paused game full size" width="400">
+<img src="docs/images/sound.png" alt="The Sound page" width="400"> <img src="docs/images/system.png" alt="The System page" width="400">
+<img src="docs/images/quit.png" alt="The Quit box" width="400">
+
+*Left to right: choosing a screen filter shows the paused game through it on a card; holding Y (P) to peek;
+the Sound page; the System page; the Quit box.*
+
+| Section | What's there |
 |---|---|
-| **Display** | Window / borderless / exclusive full screen, window size, monitor, picture shape (4:3, stretch, whole-number), enhanced or original graphics, quality, screen filter (sharp, smooth, scanlines, CRT, CRT curved), frame pacing, graphics card, light-gun border, frame-rate counter |
-| **Audio** | Volume, gun speaker (off, quiet, full: the sounds the cabinet played from a small speaker inside each gun, such as the buzz while firing and the reload click), mute |
+| **Resume** | Straight back to the game |
+| **Save states** | Eight slots with pictures and dates: Enter (A) load, F5 (X) save here, Delete (Y) delete. A second press confirms replacing or deleting |
+| **Picture** | Window / borderless / exclusive full screen, window size, monitor, picture shape (4:3, stretch, whole-number), enhanced or original graphics, quality, screen filter (sharp, smooth, scanlines, CRT, CRT curved, with a preview card showing the paused game close up through it), frame pacing, graphics card, light-gun border, frame-rate counter |
+| **Sound** | Volume, gun speaker (off, quiet, full: the sounds the cabinet played from a small speaker inside each gun, such as the buzz while firing and the reload click), mute, sound in the background (on / off), sound output (Automatic or any of the PC's speakers, headphones, TVs) |
 | **Controls** | Mice (one player, or one per player), mouse speed, controller schemes, keys and buttons for each player, sticks, stick speed, dead zone, restore defaults |
-| **Game** | The arcade's settings (below), and the BIOS region |
+| **System** | The arcade's settings (below), the BIOS region, the arcade's operator menu, pause in the background (off unless you turn it on), Menu style, Menu mouse |
 | **Online** | Experimental. Host a game, join one by address, input delay, this PC's address, leave |
-| **System** | Resume, the arcade's operator menu, restart, quit |
+| **Quit** | A small box: back to the game, restart the game, or quit to the desktop |
 
 | Key | Does |
 |---|---|
@@ -251,12 +279,34 @@ Whatever the pointer is over lights up softly, so you can see what a click will 
 | F2 | The arcade's Test button (operator menu) |
 | 9 | The arcade's Service button |
 
+## Save states
+
+<img src="docs/images/saves.png" alt="The Save states page with three slots filled" width="420" align="right">
+
+Save the game at any moment and go back to it later, even after closing the game. There are **8 slots**, each
+with a small picture of the moment and the date.
+
+| | Keyboard | Controller |
+|---|---|---|
+| Quick save (into the chosen slot) | F5 | Back + RB |
+| Quick load (from the chosen slot) | F8 | Back + LB |
+| Choose the slot | F6 / F7 | Back + D-pad left / right |
+| Undo a load (press again to redo) | F4 | Back + LT |
+| Open the Save states page | F1 | Back + Y |
+
+On the menu's **Save states** page: **A** (Enter) loads the chosen slot, **X** (F5) saves the paused moment into
+it, **Y** (Delete) deletes it; with the mouse, click a slot and then a button along the bottom. Saving over a
+filled slot or deleting asks for a second press. The keys and buttons can be changed on **Controls > Show: Save
+states**. Back on its own still puts in a coin when you let go. Save states are off during online play.
+
+<br clear="right">
+
 ## Arcade settings
 
 <img src="docs/images/title.png" alt="The title screen" width="400" align="right">
 
 The arcade machine had an operator's menu for the owner of the cabinet. ReBusters 2nd puts its settings on
-the pause menu's **Game** page and keeps them in the arcade's own save memory, so they agree with the original
+the pause menu's **System** page and keeps them in the arcade's own save memory, so they agree with the original
 menu (still there: System page, or F2). They apply straight away.
 
 - **Players**: a two- or three-gun cabinet (see [above](#two-or-three-players)).
@@ -318,7 +368,8 @@ game, your controls to the other player.
 | `settings.ini` | The pause menu's settings |
 | `controls.ini` | Keys, controller buttons and schemes. It can be edited by hand; the comments at its top explain it |
 | `nvram.bin` | The arcade's own save memory: operator settings and high scores |
-| `menu_art.bmp` | The menu's picture, made from your ROMs. Put your own `menu_art.png` next to it to use that instead |
+| `saves\` | Your save states (`slot1.state` ... `slot8.state`, and `undo.state` for undoing a load). Save states from an older version of the game can't be loaded |
+| `menu_art.bmp`, `menu_logo.bmp` | The title screen and its logo, made from your ROMs: the logo is drawn in the menu's strip. Put your own `menu_art.png` next to them to use that instead |
 | `bbust2.log` | What happened in the last run. `bbust2.old.log` is the run before |
 | `setup.log` | What Setup did |
 | `SDL2.dll`, `gamecontrollerdb.txt` | Controller support. A newer `gamecontrollerdb.txt` from SDL_GameControllerDB can replace this one |
@@ -337,7 +388,7 @@ Setup names the file. Both sets must be complete, and `hng64.zip` must include t
 <details>
 <summary><b>Player 3 can't join.</b></summary>
 
-Menu, Game page, **Players: Three**. See [Two or three players](#two-or-three-players).
+Menu, System page, **Players: Three**. See [Two or three players](#two-or-three-players).
 </details>
 
 <details>
@@ -368,7 +419,7 @@ update your graphics driver, and please report it with `bbust2.log`.
 <details>
 <summary><b>The game runs slowly.</b></summary>
 
-Set **Quality** to Auto (Display page): it starts sharp and steps down by itself if your graphics card can't
+Set **Quality** to Auto (Picture page): it starts sharp and steps down by itself if your graphics card can't
 keep full speed. On a handheld PC or an older laptop, choose **Low**: the arcade's own resolution with no edge
 smoothing. Original graphics (F9) is lighter still. If it is still slow, please report it with `bbust2.log`:
 every 10 seconds it notes the speed and how long the processor and the graphics card took for each frame.
@@ -388,7 +439,7 @@ welcome.
 <details>
 <summary><b>No sound.</b></summary>
 
-Check Volume and Mute on the Audio page, and which device Windows is playing to.
+Check Volume and Mute on the Sound page, and **Sound output** there (Automatic follows Windows; or pick the speakers or headphones by name).
 </details>
 
 If something else goes wrong, please [open an issue](../../issues) and attach `bbust2.log` from the install

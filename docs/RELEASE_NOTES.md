@@ -1,5 +1,38 @@
 # ReBusters 2nd release notes
 
+## 0.1.5
+
+0.1.4 was never published on its own, so its changes (below) come with this one: most controllers,
+Enhanced mode on weaker PCs, graphics card switching at once.
+
+- **Save states: 8 slots with pictures.** Save the game at any moment and come back to it, even after quitting.
+  A new **Save states** page in the menu shows each slot with a picture of the moment and the date: Enter (A) loads,
+  F5 (X) saves, Delete (Y) deletes. While playing: **F5** quick save, **F8** quick load, **F6 / F7** choose the
+  slot, **F4** undoes a load you didn't mean (press it again to go back), **F1** opens the Save states page. On a
+  controller, hold **Back** (View, Share, −) with RB, LB, D-pad left / right, LT or Y. Back on its own still
+  puts in a coin when you let go.
+- All of these keys and buttons can be changed: Controls page, **Show: Save states**. Pads without a Back
+  button can use Start or a stick click instead.
+- **A new pause menu:** the sections down the left on a purple strip with the Beast Busters logo, the settings
+  on the right, and what the buttons do along the bottom. It works in two steps: choose a section (its
+  settings show dimmed), press A or Enter to go in, B or Esc to come back. **System > Menu style: Quick** keeps
+  the old way. Display is now called Picture, Audio is Sound, and Game is System.
+- **The mouse works throughout the menu** (on from the start, **System > Menu mouse** turns it off): click a
+  section, a setting or any of the hints along the bottom; right click goes back.
+- **Quit** opens a small box: back to the game, restart the game, or quit to the desktop.
+- **Screen filter preview:** while choosing a filter, a card shows the paused game close up through it.
+- **Peek:** hold Y (P on the keyboard, or the middle mouse button) and the menu fades away so you can see the
+  paused game full size with your settings; let go and the menu is back.
+- **Sound in the background** (on / off) and **Sound output** (choose the speakers or headphones by name) on the
+  Sound page, and **Pause in the background** (off unless you turn it on) on the System page.
+- Save states are off during online play. They are kept in a `saves` folder next to the game; after an update,
+  older save states show as "Older version" and can't be loaded.
+
+Same install as before: download `ReBusters2nd-Setup.zip`, run `Setup.exe` and install into the same folder.
+Your settings, controls and save memory are kept. Setup puts two new files next to the game, `SDL2.dll` and
+`gamecontrollerdb.txt`, and the new menu takes the game's logo from your own ROMs. Save states go in a new
+`saves` folder.
+
 ## 0.1.4
 
 - **Most controllers work now, not only Xbox pads:** PlayStation (DualShock 4, DualSense and older), Switch Pro

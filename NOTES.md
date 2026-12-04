@@ -580,6 +580,114 @@ The owner asked for broader controller support "like SDL2" (until now XInput onl
   UHD 770 -> automatic (5070 Ti) -> UHD 770 in the intro, the frames around each switch whole; the longest
   pause about 0.19 s. Fingerprints unchanged.
 
+## Save states in files, 8 slots with pictures (2026-12-04, next version)
+- Copied from ReFury 0.1.6 + 0.1.7 (`D:\Fatal Fury Wild Ambition\NOTES.md`, "0.1.6, save states in files" and
+  "0.1.7, save state buttons can be changed"; design in `D:\Recomp Shared\TRACKER.md` section 2). The owner said
+  go on 2026-12-04.
+- What the player gets: the menu's **SAVES** page (between Game and Online: 4 x 2 cards with picture, slot,
+  date; Enter / A load, F5 / X save here, Delete / Y delete, a second press before replacing or deleting; mouse:
+  click a slot, then a hint). From the game: F5 quick save, F8 quick load, F6 / F7 choose the slot, F4 undo the
+  last load (again: put it back), F1 the SAVES page; on a pad Back + RB / LB / D-left / D-right / LT / Y.
+  All changeable in Controls > Show: Save states (a Hold button row: Back, Start, LS, RS). While the hold button
+  is down the game doesn't see it or its partner buttons; let go alone, the game gets a 3-frame press (a coin).
+  Off in online play. Files in `saves\` next to the exe; Uninstall keeps them unless settings are deleted.
+- Engine (`runtime/savefile.cpp`, as ReFury): the native stack from `run_game()`'s frame down plus the
+  registers, plus the whole machine (savestate_machine); on load, every 8-byte word pointing into the old stack
+  or memory regions is moved by the same distance, then RtlRestoreContext. Linked without ASLR
+  (`-Wl,--disable-dynamicbase` in build_recomp.ps1 and Setup's build_from_rom.py). Differences here:
+  - main.cpp: a noinline `run_game()` calls `savefile_set_stack_top` (this game's netplay saves only at the
+    WAIT_SP wait point, with no native stack, so savefile keeps its own stack top), then func_80008000.
+  - hw.cpp `add_region` takes its memory from `pagestate_alloc_plain` (fixed addresses from 0x10000000000,
+    pagestate.cpp `place`) instead of calloc, so the regions sit at the same place every run.
+  - sound.cpp: on load the L7A1045 keeps this run's ROM / RAM buffers and DRQ handler
+    (`L7A1045::keep_buffers`), and the V53's fast memory pointer is set again.
+  - A save made by another program image (base moved) is refused: "This save can't be loaded here".
+  - The file records a hash of the program's code: any rebuild or update shows older saves as "Older version:
+    can't load" (dimmed, with their picture).
+- Test hooks: `BBUST2_STATEFILE="save:N:path;load:N:path"` at the end of frame N; `BBUST2_STACK_SHIFT=n`,
+  `BBUST2_ARENA_SHIFT=n` move the stack / memory to prove the fix-up.
+- Tested (silent): saves at 10 places from frame 500 to 7333, each loaded in a fresh run normally, with the stack
+  moved and with the memory moved: 30 of 30 identical to the uninterrupted run (F6DE8383EAE0219B at 8000). With
+  sound: saved at 2500, loaded at frame 100 and 4000, both 6D1C11DB45A5B730. Netplay test PASS (40 ms, 3% lost,
+  memory the same 49 of 49 times). Window, --test-keys: quick save, slot change, quick load, undo, F1; inside the
+  SAVES page save here, load, then F4 undo ("Loaded (frame 1500)", then back to 1921). Screenshots of the SAVES
+  page (keyboard and pad hints) and Controls > Save states. Fingerprints unchanged (A946DC8D0893D232,
+  F6DE8383EAE0219B). Not tested: a real controller (the hold-button pairs).
+
+## The new pause menu, design A (2026-12-04, next version)
+- Copied from ReFury 0.1.8 (`D:\Fatal Fury Wild Ambition\NOTES.md`, "0.1.8, the new pause menu"; colours and art
+  rules in `D:\Recomp Shared\TRACKER.md` section 3). Colours (product.h): strip purple 3A1258, accent slime green
+  8FE826, its darker end 4F9E0A, ink on green 0D1A00, and MENU_SUBTITLE pale F3FFE0 for the line under PAUSE (the
+  owner's pick, 2026-12-04). What was hard-coded gold in the menu is the accent now (`ACC(alpha)`); only the frame
+  counter's "slow" colour stays gold.
+- Sections down the left (ui.h UI_PAGE_*, the order changed): RESUME, SAVE STATES, PICTURE (was Display), SOUND
+  (was Audio), CONTROLS, GAME, ONLINE, SYSTEM. --menu-test names: resume saves display (or picture) audio controls
+  game online system. Drawing from ReFury: uip_skew, uip_art_toned and pixel-shader mode 4, fonts CAT / HUGE
+  (italic) / ICON (the section symbols), glyph atlas 2048 x 2048. BB keeps its Segoe UI Symbol fallback for the
+  PlayStation button symbols.
+- **The mouse** (ReFury's menu has none; ours keeps it everywhere): a section's name is a button (RESUME goes
+  straight back to the game), with a soft slanted glow under the pointer; rows, the arrows and sliders as before;
+  every hint in the bar along the bottom is a button (Enter Select / Load, F5 Save here, Del Delete, Esc Back, Q
+  and E change section, Tab Resume); slots on the SAVE STATES page; right click goes back, the wheel moves up and
+  down. The bar says how the mouse works when there is room. Test hook: `--test-keys "N:click@x@y"` (also move,
+  rclick, wheelup, wheeldown) at x, y in the menu's units (1080 tall).
+- **The art in the strip is the game's logo** (the game has no character portraits). Setup's title run
+  (`BBUST2_TITLE_ART`, video.cpp) now saves a second picture one frame after the title: `menu_logo.bmp`, the title
+  logo's sprites alone on black (g_logo_only: no tilemaps, no 3D, sprites #128-130 and #135-137 only; #131-134 are
+  the building behind the logo, a quarter of the screen each). Setup copies it next to the game and Uninstall
+  removes it. The menu makes its black see-through (strength from the brightest colour, 14 to 44, as the mockups
+  did), cuts it to the logo and draws it 430 wide at (10, 560), toned to the strip, 50%, cut off at the strip's
+  edge. Without menu_logo.bmp (an install from before): the square round the logo cut from menu_art.bmp. The
+  player's own menu_art.png still wins and is drawn tall, like ReFury's fighters.
+- Narrow (4:3) windows: help text on up to three lines, the controller badges shrink to "P1 P2 P3", the QUICK
+  tag moves onto the slot's picture and the date drops its time when a card is too narrow.
+- Fixed in passing: Q / E (LB / RB) onto the save page read past its empty row list (now checks `n`).
+- Tested (silent): every page photographed in a 4:3 window (keyboard and pad hints); the mouse: hover and click
+  a section, the volume slider, Q, Save here and Load from the bar (saved and loaded slot 1), RESUME, the wheel,
+  right click; E through all eight sections and back. Fingerprints unchanged (A946DC8D0893D232,
+  F6DE8383EAE0219B). The logo picture made the way Setup does. Not tested: a 16:9 screen (4:3 windows only),
+  Setup itself making menu_logo.bmp, a real controller.
+
+## The menu in two steps, Quit box, four more options, Peek (2026-12-04, next version)
+- Copied from ReFury 0.1.9 / 0.1.10 (`D:\Fatal Fury Wild Ambition\NOTES.md`, "0.1.9, the menu in two steps";
+  agreed list in `D:\Recomp Shared\TRACKER.md` section 3b). Backup of menu.cpp before: work/menu_before_3b.cpp.
+- **Sections** (ui.h UI_PAGE_*): RESUME (no page: while it is chosen the panel slides away so the paused game
+  shows), SAVE STATES, PICTURE, SOUND, CONTROLS, SYSTEM (the old GAME page plus the operator menu, Pause in the
+  background, Menu style, Menu mouse), ONLINE, QUIT (a box: Back to the game / Restart game / Quit to desktop,
+  "Back" lit). The old SYSTEM page and its second Resume are gone.
+- **Two steps** (menu.cpp, ReFury's logic from "// ---- state" to the end of ui_update): up / down choose a section
+  with its page dimmed on the right; A / Enter / right goes in (the page lights up, the other sections fade);
+  B / Esc comes back; B on the list resumes; Start / Tab resumes from anywhere. LB / RB (Q / E) still jump.
+  **System > Menu style: Quick** is the old one-step way.
+- **The mouse** stays as in design A but is now **System > Menu mouse**, **on by default** (owner, 2026-12-04:
+  the players hold a mouse or a gun; the other games start it off). Off: no hover, no hit boxes, the pointer
+  hidden over the menu. On: the pointer shows only while the menu is open and hides when the keys or a pad are
+  used (fe_window.cpp pointer_wanted / video_pointer_refresh, WM_SETCURSOR). Clicking a section opens it,
+  right click comes back, the middle button peeks. The mouse line in the hint bar shows only when it is on.
+- **Picture > Screen filter preview card**: a slanted card showing the paused game close up through the filter
+  (fe_d3d11.cpp draw_preview into d3d_preview_srv at the card's size from last frame; fe_ui_d3d11.cpp
+  uip_preview, shader mode 5, texture t3). Under it: "Hold Y for full screen".
+- **Sound > Sound in the background** (on by default; fe_window.cpp fe_volume) and **Sound > Sound output**
+  (Automatic or a device by its full name; audio_out.cpp copied whole from ReFury, Core Audio names, switched at
+  once; `sound_output = NAME` in settings.ini). **System > Pause in the background** (off by default): the game
+  stands still while another window is in front (fe_present_frame, bg_pause); never online or in `--frames`
+  test runs (fe.test_run).
+- **Peek**: hold Y (P, or the middle button with Menu mouse) and the menu fades away to the paused game full
+  size; a slanted tag at the top names the filter and fades after 1.5 s. Not on the Save states page (Y deletes).
+- Menu tests: `--menu-test NAME[:pad]` where NAME is a page (resume saves display/picture audio/sound controls
+  system online quit; "game" still means system), PAGE-list (choosing, page dimmed), quitbox, filter (the
+  preview card), filter-peek, or PAGE@Row label (that row lit).
+- Tested (silent): every page and state photographed at 16:9 and 4:3, keyboard and pad hints; a key run (list,
+  SOUND, in, back, QUIT, box, Restart, Back, closed) and a mouse run (click a section, right click back, QUIT,
+  the box's Back) both right. Fingerprints unchanged (A946DC8D0893D232, F6DE8383EAE0219B, with the
+  tm_bios_us.bin.nvram and tm_fp.nvram copies: `--no-nvram` gives other numbers, and always did). Not tried: a
+  real controller, Sound output and Pause in the background by hand.
+- **Menu art**: the ROM has no character art (players are only guns; the results screens are scores only; the
+  ending is a helicopter at sunrise, then text). Opening cut-scene frames 2400 / 2770 / 2960 and two bosses were
+  drawn in the strip (work/art_candidates.png); the owner kept the logo (2026-12-04).
+- README pictures (TRACKER 4b): paused at displayed frame 4800 of the free-play autoplay (tm_fp.nvram,
+  autoplay.txt), 1600x900 windows, script work/readme/shots.sh.
+
 ## Next
 1. Real tests by a person: extra mice, a PC light gun, three controllers (now any kind: PlayStation, Switch,
    8BitDo, arcade sticks), online between two PCs.

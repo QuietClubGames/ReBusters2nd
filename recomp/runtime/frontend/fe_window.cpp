@@ -12,6 +12,7 @@
 #include "../hw.h"
 #include "../netplay.h"
 #include "../audio_out.h"
+#include "../savefile.h"
 #include <mmsystem.h>
 #include <algorithm>
 #include <atomic>
@@ -23,6 +24,7 @@
 
 static HWND g_wnd;
 static bool g_closing;
+static bool g_bg_paused;     // Pause in the background: holding the game while another window is in front
 static int g_hz, g_use_d3d;
 static uint32_t g_shown;            // frames shown (the menu keeps showing frames while the game is paused)
 static int g_gpu_in_use;           // the Graphics card setting Direct3D was started with
@@ -58,7 +60,7 @@ std::string fe_path(const char* name) {
 
 uint64_t fe_activity(void) {
     // while the menu is open or the window is being moved, the game is meant to stand still
-    if (g_in_sizemove || ui_menu_wants_pause()) return GetTickCount64();
+    if (g_in_sizemove || ui_menu_wants_pause() || g_bg_paused) return GetTickCount64();
     return g_activity;
 }
 
@@ -113,7 +115,7 @@ static void perf_log_system() {
 static void perf_frame(const LARGE_INTEGER& in, const LARGE_INTEGER& before_draw, const LARGE_INTEGER& after_draw) {
     LARGE_INTEGER out;
     QueryPerformanceCounter(&out);
-    if (ui_menu_wants_pause() || !g_opt.throttle) { memset(&g_perf, 0, sizeof g_perf); return; }
+    if (ui_menu_wants_pause() || g_bg_paused || !g_opt.throttle) { memset(&g_perf, 0, sizeof g_perf); return; }
     if (!g_perf.start.QuadPart) {
         memset(&g_perf, 0, sizeof g_perf);
         g_perf.start = g_perf.last_in = in;
@@ -170,7 +172,11 @@ int fe_running_region(void) {
     return -1;
 }
 
-int fe_volume(void) { return g_settings.mute ? 0 : g_settings.volume; }
+// (Sound in the background: Off makes it quiet while another window is in front)
+int fe_volume(void) {
+    if (g_settings.mute || (!g_settings.bg_sound && g_wnd && !video_focused())) return 0;
+    return g_settings.volume;
+}
 
 // ---------------------------------------------------------------- monitors
 #define MAX_MONS 8
@@ -277,12 +283,12 @@ static int g_keyq[32];
 static int g_keyq_n;
 static void push_key(int vk) { if (g_keyq_n < 32) g_keyq[g_keyq_n++] = vk; }
 
-// The mouse over the pause menu: events in the menu's coordinates (ui.h), handed over with the keys.
+// The mouse over the pause menu (Menu mouse): events in the menu's coordinates (ui.h), handed over with the keys.
 struct MouseEv { int ev; float x, y; };
 static MouseEv g_mouseq[32];
 static int g_mouseq_n;
 static void push_mouse(int ev, LPARAM l) {
-    if (!menu_host_input_blocked() || g_mouseq_n >= 32) return;      // only while the menu is open
+    if (!ui_menu_mouse_on() || g_mouseq_n >= 32) return;       // only while the menu is open and Menu mouse is on
     RECT cr;
     GetClientRect(g_wnd, &cr);
     if (cr.bottom <= 0) return;
@@ -301,6 +307,20 @@ int video_pop_key(void) {
     int vk = g_keyq[0];
     memmove(g_keyq, g_keyq + 1, sizeof(int) * (size_t)(--g_keyq_n));
     return vk;
+}
+
+// The pointer: shown over the open menu when Menu mouse is on (until the controller is used), hidden over the
+// game (it draws its own gun sights). Asked again when that changes, so it doesn't wait for the mouse to move.
+static bool pointer_wanted(void) { return ui_menu_pointer_shown() != 0; }
+void video_pointer_refresh(void) {
+    static int last = -1;
+    const int want = pointer_wanted() ? 1 : 0;
+    if (want == last || !g_wnd) return;
+    last = want;
+    POINT pt;
+    RECT cr;
+    if (GetCursorPos(&pt) && ScreenToClient(g_wnd, &pt) && GetClientRect(g_wnd, &cr) && PtInRect(&cr, pt))
+        SendMessageA(g_wnd, WM_SETCURSOR, (WPARAM)g_wnd, MAKELPARAM(HTCLIENT, WM_MOUSEMOVE));
 }
 
 // A point on the screen as a position on the arcade's 4:3 picture: 0..1 across and down (outside that range
@@ -393,9 +413,13 @@ static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (w == VK_RETURN) return 0;                        // no "ding" for Alt+Enter
         break;
     case WM_SETCURSOR:
-        // Hide the pointer over the game (the game draws its own gun sight), unless the menu is open: the mouse
-        // works the menu, in a window or full screen.
-        if (LOWORD(l) == HTCLIENT && !menu_host_input_blocked()) { SetCursor(nullptr); return TRUE; }
+        // Hide the pointer over the game (the game draws its own gun sight), unless the menu is open with Menu
+        // mouse on: then the mouse works the menu, in a window or full screen (until a controller is used).
+        if (LOWORD(l) == HTCLIENT) {
+            if (pointer_wanted()) { SetCursor(LoadCursor(nullptr, IDC_ARROW)); return TRUE; }
+            SetCursor(nullptr);
+            return TRUE;
+        }
         break;
     }
     return DefWindowProcA(h, m, w, l);
@@ -440,6 +464,7 @@ void fe_window_open(void) {
     perf_log_system();
     pad_init();
     menu_host_init();                // applies the settings (full screen, filter, pacing...)
+    slots_init();
     if (g_opt.scale > 0 && g_settings.display_mode == DISPLAY_WINDOW)      // --scale N for this run
         place_window(448 * g_opt.scale * (g_settings.aspect == ASPECT_WIDE ? 16 : 12) / 9, 448 * g_opt.scale, MonitorFromWindow(g_wnd, MONITOR_DEFAULTTONEAREST), false);
     if (const char* e = getenv("BBUST2_WINDOW")) {      // tests: BBUST2_WINDOW=WxH, any window shape
@@ -530,6 +555,7 @@ static void present(const uint32_t* rgb, int w, int h) {
         fe_log("video: Direct3D failed for good, drawing with GDI (no menu)");
         g_use_d3d = 0;
     }
+    if (slots_picture_wanted()) slots_take_picture((const uint8_t*)rgb, w * 4, w, h, 4.0f / 3.0f);
     present_gdi(rgb, w, h);
 }
 
@@ -609,19 +635,37 @@ static void menu_test_tick() {
     static char shot[MAX_PATH];
     if (g_test_state == 0) {
         if (hw_frame_number() < g_opt.menu_test_at) return;
-        char page[32] = {0};
+        char page[80] = {0};
+        char row[64] = {0};                             // "PAGE@Row label": that row chosen
         snprintf(page, sizeof page, "%s", g_opt.menu_test);
         int dev = UI_DEV_KEYBOARD;
         if (char* c = strchr(page, ':')) { *c = 0; if (!strcmp(c + 1, "pad")) dev = UI_DEV_PAD; }
-        static const char* names[] = {"display", "audio", "controls", "game", "online", "system"};
+        // (in the order of ui.h's UI_PAGE_*; "picture" is the display page)
+        if (char* at = strchr(page, '@')) { snprintf(row, sizeof row, "%s", at + 1); *at = 0; }
+        static const char* names[] = {"resume", "saves", "display", "audio", "controls", "system", "online", "quit"};
+        // "PAGE-list": the two-step menu choosing a section (the page dimmed); "quitbox": QUIT's box open
+        bool list = false, quitbox = !strcmp(page, "quitbox");
+        if (char* d = strstr(page, "-list")) { *d = 0; list = true; }
+        if (quitbox) snprintf(page, sizeof page, "quit");
+        bool peek = false;                                // "PAGE-peek": Peek held (the menu faded away)
+        if (char* d = strstr(page, "-peek")) { *d = 0; peek = true; }
         int idx = -1;
         for (int i = 0; i < UI_PAGE_COUNT; i++) if (!strcmp(page, names[i])) idx = i;
+        if (!strcmp(page, "picture")) idx = UI_PAGE_PICTURE;
+        if (!strcmp(page, "game")) idx = UI_PAGE_SYSTEM;
+        const bool filter = !strcmp(page, "filter");     // Picture > Screen filter chosen: the preview card
+        if (filter) idx = UI_PAGE_PICTURE;
         bool capture = !strcmp(page, "capture");
         if (capture) idx = UI_PAGE_CONTROLS;
         if (!strcmp(page, "pause")) idx = UI_PAGE_SYSTEM;
         if (idx >= 0) {
             ui_menu_set_page(idx);
             ui_menu_toggle(dev);
+            if (list) ui_menu_set_focus(0);
+            if (quitbox) ui_key(UI_OK, dev);
+            if (filter) ui_menu_test_row("Screen filter");
+            if (row[0]) ui_menu_test_row(row);
+            if (peek) ui_menu_test_peek();
             if (capture) { ui_key(UI_DOWN, dev); ui_key(UI_DOWN, dev); ui_key(UI_OK, dev); }   // "Player" -> "Show" -> "Move left": its editing box
         } else if (!strcmp(page, "toast")) {
             ui_toast("Controller 1 connected");
@@ -660,7 +704,8 @@ static void menu_test_tick() {
 // ---------------------------------------------------------------- --test-keys
 // "N:key,N:key,...": press keys (esc tab enter up down left right q e f9 f11, or a hex VK code) at displayed
 // frame N, through the same queue the window's key presses go to. Displayed frames keep counting while the
-// menu has the game paused.
+// menu has the game paused. "N:click@x@y" (or move, rclick, wheelup, wheeldown) is the mouse over the menu at
+// x, y in the menu's own units (1080 tall), for testing the menu with the mouse.
 static void test_keys_tick() {
     if (!g_opt.test_keys) return;
     static const struct { const char* n; int vk; } names[] = {
@@ -670,7 +715,16 @@ static void test_keys_tick() {
     while (*p) {
         unsigned n = 0;
         char key[16] = {0};
-        if (sscanf(p, "%u:%15[^,]", &n, key) == 2 && n == g_shown) {
+        const char* at = p + strcspn(p, ",@");      // "@x@y" after the name: the mouse
+        if (*at == '@' && sscanf(p, "%u:%15[^,@]", &n, key) == 2 && n == g_shown) {
+            // the mouse over the menu: "N:click@x@y" (also move, rclick, wheelup, wheeldown), in the menu's units
+            static const struct { const char* n; int ev; } mice[] = {{"move", UI_MOUSE_MOVE}, {"click", UI_MOUSE_LEFT},
+                {"rclick", UI_MOUSE_RIGHT}, {"wheelup", UI_MOUSE_WHEEL_UP}, {"wheeldown", UI_MOUSE_WHEEL_DOWN}};
+            float mx = 0, my = 0;
+            if (sscanf(at, "@%f@%f", &mx, &my) == 2)
+                for (auto& m : mice)
+                    if (!strcmp(key, m.n)) { ui_mouse(m.ev, mx, my); fe_log("test mouse %s %.0f,%.0f at displayed frame %u", key, mx, my, n); }
+        } else if (sscanf(p, "%u:%15[^,]", &n, key) == 2 && n == g_shown) {
             int vk = (int)strtol(key, nullptr, 16);
             for (auto& k : names) if (!strcmp(key, k.n)) vk = k.vk;
             if (vk > 0) { push_key(vk); fe_log("test key %s at displayed frame %u", key, n); }
@@ -700,6 +754,7 @@ static void one_frame(const uint32_t* rgb, int w, int h) {
     prev = now;
     pad_poll();
     menu_host_frame(dt);
+    slots_frame();
     LARGE_INTEGER t_draw, t_drawn;
     QueryPerformanceCounter(&t_draw);
     present(rgb, w, h);
@@ -798,15 +853,46 @@ void fe_stall_end(void) {
 
 void fe_toast(const char* text) { ui_toast(text); }
 
+// Pause in the background (System page): while another window is in front the game stands still, the sound
+// card paused, until the player comes back. Never online (the other player would be left waiting), and never in
+// test runs (they run unattended, often without the focus).
+static bool bg_pause_wanted(void) {
+    return g_settings.bg_pause && g_wnd && !video_focused() && !netplay_active() && !g_closing &&
+           !g_opt.test_run && !g_opt.test_keys && !g_opt.menu_test && !g_opt.shot_every && !g_opt.no_save;
+}
+
+static void bg_pause(const uint32_t* rgb, int w, int h) {
+    if (!bg_pause_wanted()) return;
+    g_bg_paused = true;
+    audio_out_pause(true);
+    fe_log("paused: the window is in the background");
+    fflush(stderr);
+    ui_notice("Paused while another window is in front");
+    while (bg_pause_wanted() && !ui_menu_wants_pause()) one_frame(rgb, w, h);
+    ui_notice(nullptr);
+    if (!ui_menu_wants_pause()) audio_out_pause(false);
+    g_bg_paused = false;
+}
+
 void fe_present_frame(const uint32_t* rgb, int w, int h) {
     g_last_rgb = rgb; g_last_w = w; g_last_h = h;
     one_frame(rgb, w, h);
     fe_nvram_tick();
+    bg_pause(rgb, w, h);
     if (ui_menu_wants_pause()) {
         // The pause: the game stays inside this vblank, so no emulated time passes. The frozen frame keeps
         // being shown under the menu, and the sound card is paused rather than left to run dry.
+        // A save or load asked for in the menu needs the end of the frame: the loop lets go, and the menu carries
+        // on from there (fe_hold_paused, called by savefile.cpp).
         audio_out_pause(true);
-        while (ui_menu_wants_pause()) { one_frame(rgb, w, h); netplay_idle(); }   // (online: the other player waits)
+        while (ui_menu_wants_pause() && !savefile_busy()) { one_frame(rgb, w, h); netplay_idle(); }   // (online: the other player waits)
         audio_out_pause(false);
     }
+}
+
+void fe_hold_paused(void) {
+    if (!g_last_rgb) return;
+    audio_out_pause(true);
+    while (ui_menu_wants_pause() && !savefile_busy()) { one_frame(g_last_rgb, g_last_w, g_last_h); netplay_idle(); }
+    audio_out_pause(false);
 }

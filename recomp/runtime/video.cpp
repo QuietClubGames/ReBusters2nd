@@ -455,6 +455,7 @@ void tilemap_draw_roz_core_line(const Rect& cliprect, int tm, const TilemapKind&
 }
 
 int g_hide_tm_now;      // tilemap layers left out for the menu-art picture (see "Menu art" in video_frame)
+static bool g_logo_only;  // the menu's logo picture: the sprites alone, on black (no tilemaps, no 3D)
 
 void draw_tilemap(int tm, int line) {
     const int global_dimensions = (m_videoregs[0x00] & 0x03000000) >> 24;
@@ -665,6 +666,12 @@ void draw_sprites_buffer(int hud_shift = 0) {
         const u32 zoomx = (s[1] & 0x0000ffff) >> 0;
         const u8 zoom_shift = ((m_spriteregs[0] >> 27) & 1) ? 4 : 8;
         if (!zoomx || !zoomy || (zsort && zval == 0)) { currentsprite = nextsprite; continue; }
+        // the menu's logo picture: only the title logo's sprites (#128-130 and #135-137; #131-134 are the building
+        // behind it, a quarter each)
+        if (g_logo_only && (currentsprite < 128 || currentsprite > 137 || (currentsprite >= 131 && currentsprite <= 134))) {
+            currentsprite = nextsprite;
+            continue;
+        }
 
         const s32 dx = zoomx << zoom_shift;
         const s32 dy = zoomy << zoom_shift;
@@ -710,6 +717,7 @@ void mixsprites_test(u16 priority, int y) {
 u32 m_fbscroll0() { return hw_phys_words(0x30000008)[0]; }
 
 void draw_3d_layer() {
+    if (g_logo_only) return;
     const u16 palbase = ((m_tcram[0x4c / 4] >> 16) & 1) ? 0x800 : 0x000;
     const int ysize = g_visarea.max_y - g_visarea.min_y;
     if (!ysize || (fbcontrol(0) & 0x01)) return;
@@ -1163,7 +1171,7 @@ void screen_update(bool split) {
     if (!split) video_set_wide_factor(1.0f);     // the original picture: nothing is shown wider than the arcade did
     update_visarea();
     update_all_palettes();
-    const u32 fill = (fbcontrol(0) & 0x01) ? pal_main[0] : BLACK;
+    const u32 fill = (fbcontrol(0) & 0x01) && !g_logo_only ? pal_main[0] : BLACK;
     for (auto& p : g_bitmap) p = fill;
     if (m_screen_dis) return;
 
@@ -1443,7 +1451,9 @@ extern "C" void video_frame(void) {
     // the title screen, from the player's own ROMs, saved without tilemap layer 0 (the SNK logo, the copyright
     // line, the coin and credit lines, PRESS START and the guns), then the program stops. The title is known by
     // its logo's first sprite (#128 at 0x00F00090, tile 0x30D00C); the picture is taken once the logo has been
-    // up for TITLE_SETTLE frames (past the white flash it comes in with).
+    // up for TITLE_SETTLE frames (past the white flash it comes in with). The frame after that is drawn with the
+    // logo's sprites alone, on black (g_logo_only), and saved as menu_logo.bmp in the same folder: the pause
+    // menu draws it in its strip (fe_ui_d3d11.cpp, load_art_file).
     if (static const char* art = getenv("BBUST2_TITLE_ART"); art) {
         constexpr uint32_t TITLE_SETTLE = 150, GIVE_UP = 12000;
         static uint32_t seen = 0;
@@ -1455,6 +1465,16 @@ extern "C" void video_frame(void) {
         if (seen && frame == seen + TITLE_SETTLE) {
             save_bmp(art);
             fprintf(stderr, "[menu art] title picture (frame %u) saved to %s\n", frame, art);
+            fflush(stderr);
+            g_logo_only = true;
+            g_hide_tm_now = 0xF;
+        }
+        if (seen && frame == seen + TITLE_SETTLE + 1) {
+            std::string logo = art;
+            const size_t slash = logo.find_last_of("/\\");
+            logo = (slash == std::string::npos ? std::string() : logo.substr(0, slash + 1)) + "menu_logo.bmp";
+            save_bmp(logo);
+            fprintf(stderr, "[menu art] logo (frame %u) saved to %s\n", frame, logo.c_str());
             fflush(stderr);
             exit(0);
         }

@@ -359,8 +359,10 @@ def link(build, clangxx, objs, exe):
     with open(rsp, "w") as f:
         for o in objs:
             f.write('"' + o.replace("\\", "/") + '"\n')
-    # -static: the C++ runtime goes into the exe (no DLLs to ship); -mwindows: no console window
-    run([clangxx, "-O2", "-static", "-mwindows", "@" + rsp, "-o", exe] + ["-l" + l for l in LIBS], build,
+    # -static: the C++ runtime goes into the exe (no DLLs to ship); -mwindows: no console window;
+    # --disable-dynamicbase: the program loads at the same address every run, so save state files made in one
+    # run work in the next (runtime/savefile.cpp)
+    run([clangxx, "-O2", "-static", "-mwindows", "-Wl,--disable-dynamicbase", "@" + rsp, "-o", exe] + ["-l" + l for l in LIBS], build,
         "Linking the game")
 
 
@@ -370,7 +372,7 @@ def check_dest(dest):
     left. Anything else (someone's MAME folder, say) is refused."""
     if not os.path.isdir(dest) or os.path.isfile(os.path.join(dest, product.EXE)):
         return
-    ours = {"setup.log"}
+    ours = {"setup.log", "settings.ini", "controls.ini", "nvram.bin", "saves"}   # (what uninstalling keeps)
     if os.path.isfile(os.path.join(dest, SCRATCH, SCRATCH_MARK)):
         ours.add(SCRATCH.lower())
     others = [n for n in os.listdir(dest) if n.lower() not in ours]
@@ -400,9 +402,12 @@ def install(build, roms, exe_tmp, dest):
             os.makedirs(os.path.join(dest, "roms"), exist_ok=True)
             shutil.move(os.path.join(roms, sub), target)
     shutil.copyfile(exe_tmp, exe)
-    art = os.path.join(build, "menu_art.bmp")      # the pause menu's picture (menu_art.png of the player's own wins)
-    if os.path.isfile(art):
-        shutil.copyfile(art, os.path.join(dest, "menu_art.bmp"))
+    # the pause menu's pictures: the title, and the logo alone that the menu shows in its strip (menu_art.png of
+    # the player's own wins)
+    for name in ("menu_art.bmp", "menu_logo.bmp"):
+        art = os.path.join(build, name)
+        if os.path.isfile(art):
+            shutil.copyfile(art, os.path.join(dest, name))
     # Controller support (SDL2 and the community list of controllers, tools/install/sdl): next to the game, which
     # loads them at start. Without them it reads Xbox controllers only.
     for f in ("SDL2.dll", "gamecontrollerdb.txt"):
