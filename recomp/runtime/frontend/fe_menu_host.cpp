@@ -484,6 +484,10 @@ static void controller(float dt) {
 
 void menu_host_frame(float dt) {
     keyboard();
+    if (bind_take_menu_chord() && !(ui_menu_visible() && ui_menu_wants_pause())) {   // Coin + Start
+        fe_log("menu: opened by Coin + Start");
+        menu_toggle(UI_DEV_KEYBOARD);
+    }
     {   // the mouse over the open menu (Menu mouse; fe_window.cpp queues it with the keys)
         int ev;
         float x, y;

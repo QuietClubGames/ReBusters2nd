@@ -847,3 +847,26 @@ Show: Cabinet ...). The default Start and coin keys (1-3, 5-7) are now taken fro
 (MapVirtualKeyW 02-0A), so they are the keys in those places on any layout (unchanged on US / UK QWERTY,
 QWERTZ and AZERTY, where those keys are VK 1-9). Symbol keys (VK_OEM_*) are shown with the character on the
 player's own keyboard (MapVirtualKeyW VK_TO_CHAR), not the US one.
+
+## Coin + Start opens the menu (2026-12-05, TRACKER 6h)
+
+For arcade cabinets whose encoders send only the game keys (no Esc or Tab): on the keyboard, a player's Coin +
+Start together opens the pause menu, for all three players. Matched to ReFury (fe_input.cpp coin_start_chord):
+- The coin key reaches the game when it is let go (a 3-frame pulse, as Back alone on a pad), unless Start came
+  while it was down. Start goes through as usual except while the coin key is down.
+- Both down: a request that menu_host_frame takes (menu_toggle, logged "menu: opened by Coin + Start"); both keys
+  are then hidden from the game until both are let go, so no player joins as the menu opens or closes.
+- Inside the menu Start and coin keys do nothing (Game buttons in the menu leaves them out), so the chord's own
+  key-downs can't close the menu it just opened.
+- Only the keyboard; pads have Back + Start, and the mice's side buttons are unchanged.
+- Known: Start pressed *before* the coin key reaches the game for those frames, as in ReFury.
+
+Tests: BBUST2_FAKEKEY="VK[:FROM-TO],..." holds keys (hex VK, frames of fe_read_host) and logs Start / coin as the
+game gets them; credits and game-on read with BBUST2_RAMDUMP. Note: with tm_fp.nvram (free play) a game starts
+only on a second Start press (pressed, let go, pressed); one long press doesn't. Runs in work/chord (run.sh):
+coin alone adds a credit (0 -> 1, the pulse at release); coin then Start (Start tapped twice), Start then coin,
+P2's and P3's own keys, and keys still held after the menu closes: menu opens, no credit, no game (B, G, H give
+the same fingerprint); after a chord, Start still starts a game; Start / coin / other players' keys pressed in the
+open menu leave it open (same fingerprint as without them). Windowed runs need a --test-keys entry, or Pause in
+the background stops them when the window isn't in front. Clean boot and autoplay fingerprints unchanged
+(A946DC8D0893D232 / F6DE8383EAE0219B). Not tried on a real cabinet encoder.

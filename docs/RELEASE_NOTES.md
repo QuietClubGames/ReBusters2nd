@@ -1,5 +1,14 @@
 # ReBusters 2nd release notes
 
+## 0.1.10
+
+- **Coin + Start opens the menu**, for arcade cabinets whose controls send only the game keys (no Esc or Tab):
+  press a player's Insert coin and Start keys together. Works for all three players. A coin on its own still
+  counts, now when you let go of the key; no credit is added and no player joins when Coin + Start is used.
+
+Same install as before: download `ReBusters2nd-Setup.zip`, run `Setup.exe` and install into the same folder.
+Your settings, controls, save memory and save states are kept.
+
 ## 0.1.9
 
 - **Sound > Every hit plays** (on): in busy moments the arcade's own sound program skips some bullet-hit

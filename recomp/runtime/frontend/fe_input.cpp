@@ -845,10 +845,27 @@ void bind_set_ss_hold(int src) {
     bind_save();
 }
 
-static bool key(int vk) { return vk > 0 && (GetAsyncKeyState(vk) & 0x8000) != 0; }
+// Tests: BBUST2_FAKEKEY="VK[:FROM-TO],..." (VK in hex, frames of fe_read_host) holds those keys down (from the start if
+// no frames are given), and Start / coin reaching the game is logged. Coin + Start is checked this way, without a
+// keyboard in front (as ReFury's FATFURWA_FAKEKEY).
+static unsigned g_fake_frame;
+static int fake_key(void) { static int on = -1; if (on < 0) on = getenv("BBUST2_FAKEKEY") != nullptr; return on; }
+static bool fake_down(int vk) {
+    const char* e = getenv("BBUST2_FAKEKEY");
+    while (e && *e) {
+        char* end;
+        const int v = (int)strtol(e, &end, 16);
+        unsigned a = 0, b = ~0u;
+        if (*end == ':') { a = (unsigned)strtoul(end + 1, &end, 10); if (*end == '-') b = (unsigned)strtoul(end + 1, &end, 10); }
+        if (v == vk && g_fake_frame >= a && g_fake_frame <= b) return true;
+        e = *end == ',' ? end + 1 : nullptr;
+    }
+    return false;
+}
+static bool key(int vk) { return vk > 0 && ((fake_key() && fake_down(vk)) || (GetAsyncKeyState(vk) & 0x8000) != 0); }
 
 bool keys_bound_held(void) {
-    if (!video_focused()) return false;
+    if (!video_focused() && !fake_key()) return false;
     for (auto& pl : g_b.key) for (int vk : pl) if (key(vk)) return true;
     return false;
 }
@@ -940,16 +957,47 @@ static void pad_bits(const PadLayout& L, uint32_t held, bool* b) {
     for (int t = 0; t < FB_COUNT; t++) if (held & L.pad[t]) b[t] = true;
 }
 
+// Coin + Start on the keyboard opens the menu (arcade cabinets: their encoders send the game keys, no Esc or Tab),
+// as in ReFury. So the coin key reaches the game when it is let go (a few frames, as Back alone on a pad), unless
+// Start came with it; Start goes through as usual, except while the coin key is down. After the menu opens neither
+// reaches the game until both are let go, so no player joins. menu_host takes the request.
+static bool g_menu_chord_request;
+bool bind_take_menu_chord(void) { const bool r = g_menu_chord_request; g_menu_chord_request = false; return r; }
+static void coin_start_chord(int pl, bool* raw) {
+    static bool coin_down[FE_PLAYERS], used[FE_PLAYERS], latched[FE_PLAYERS];
+    static int pulse[FE_PLAYERS];
+    const bool coin = raw[FB_COIN], start = raw[FB_START];
+    raw[FB_COIN] = false;
+    if (latched[pl]) {                                   // after the menu opened: nothing until both are let go
+        if (!coin && !start) latched[pl] = false;
+        raw[FB_START] = false;
+        coin_down[pl] = coin;
+        return;
+    }
+    if (coin && start) {
+        g_menu_chord_request = latched[pl] = used[pl] = true;
+        raw[FB_START] = false;
+        coin_down[pl] = true;
+        pulse[pl] = 0;
+        return;
+    }
+    if (coin) { if (!coin_down[pl]) used[pl] = false; coin_down[pl] = true; }
+    else if (coin_down[pl]) { coin_down[pl] = false; if (!used[pl]) pulse[pl] = 3; }   // the game counts the press
+    if (pulse[pl] > 0) { pulse[pl]--; raw[FB_COIN] = true; }
+}
+
 void fe_read_host(bool p[FE_PLAYERS][10], bool* service, bool* test) {
     if (!fe_window_active()) pad_poll();       // headless: nobody else polls the controllers
     *service = *test = false;
+    g_fake_frame++;
     bool blocked = fe_window_active() && menu_host_input_blocked();
     if (!blocked) {
         bool raw[FE_PLAYERS][FB_COUNT] = {};
-        bool focused = fe_window_active() ? video_focused() : our_process_focused();
+        bool focused = fake_key() || (fe_window_active() ? video_focused() : our_process_focused());
         if (focused) {
             for (int pl = 0; pl < FE_PLAYERS; pl++)
                 for (int i = 0; i < FB_COUNT; i++) raw[pl][i] = key(g_b.key[pl][i]);
+            for (int pl = 0; pl < FE_PLAYERS; pl++) coin_start_chord(pl, raw[pl]);
             *service = key('9');
             *test = key(VK_F2);
         }
@@ -959,6 +1007,11 @@ void fe_read_host(bool p[FE_PLAYERS][10], bool* service, bool* test) {
             if (pl == 0) test_hold(raw[0], &lx, &rx);
             pad_bits(layout(pl), back_chords(pl, pad ? held_sources(pad) : 0), raw[pl]);
             for (int i = 0; i < FB_COUNT; i++) p[pl][i] = raw[pl][i];
+            if (fake_key()) {
+                static unsigned last[FE_PLAYERS];
+                const unsigned m = (unsigned)raw[pl][FB_START] | (unsigned)raw[pl][FB_COIN] << 1;
+                if (m != last[pl]) { last[pl] = m; fe_log("test input p%d frame %u: %s%s", pl + 1, g_fake_frame, m & 1 ? "start " : "", m & 2 ? "coin" : ""); }
+            }
         }
     }
     if (g_test_pulse > 0) { g_test_pulse--; *test = true; }

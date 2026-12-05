@@ -178,6 +178,7 @@ void bind_set_ss_hold(int src);            // every save state button that has a
 // ---- menu host (fe_menu_host.cpp) ----
 void menu_host_init(void);
 void menu_host_frame(float dt);            // once per displayed frame (also while paused)
+bool bind_take_menu_chord(void);    // Coin + Start was pressed on the keyboard: open the menu
 int  menu_host_input_blocked(void);        // 1 while the game must not see controller input
 void menu_host_apply(void);
 int  menu_host_capturing(void);

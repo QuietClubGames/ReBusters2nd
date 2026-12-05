@@ -26,7 +26,7 @@ An unofficial PC version of SNK and ADK's 1998 Hyper Neo Geo 64 light-gun shoote
 
 > [!TIP]
 > **The pause menu:** press **Tab** or **Esc** (on a controller, **Back + Start**: Share + Options on a
-> PlayStation pad, − and + on a Switch pad). Inside the menu the mouse
+> PlayStation pad, − and + on a Switch pad; on an arcade cabinet, **Coin + Start**). Inside the menu the mouse
 > works too: point at something to choose it, click to change it.
 
 > [!WARNING]
@@ -208,6 +208,9 @@ The further you push a stick, the faster the sight moves, and held right over it
 | Fire / reload / bomb | Z / X / C | A / S / Q | U / O / P |
 | Start / insert coin | 1 / 5 | 2 / 6 | 3 / 7 |
 | Menu | Tab or Esc | | |
+| Arcade cabinet: menu | Coin + Start (5 + 1) | Coin + Start (6 + 2) | Coin + Start (7 + 3) |
+
+On the keyboard, a coin goes in when the coin key is let go, so it can also be held for **Coin + Start**.
 
 <img src="docs/images/controls.png" alt="The Controls page" width="420" align="right">
 
@@ -244,7 +247,7 @@ coins needed.
 
 <img src="docs/images/menu_tabs.png" alt="The pause menu: the sections as tabs across the top, the Picture page's settings below" width="420" align="right">
 
-Press **Tab** or **Esc** on the keyboard, or **Back + Start** on a controller. The game pauses while the menu
+Press **Tab** or **Esc** on the keyboard, **Back + Start** on a controller, or **Coin + Start** on an arcade cabinet. The game pauses while the menu
 is open. The sections are **tabs** along a purple band across the top; the chosen section's settings are in
 the panel below, with the game's logo (taken from your ROMs) faint behind them.
 
