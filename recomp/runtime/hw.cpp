@@ -445,6 +445,7 @@ extern "C++" void hw_region_ranges(std::vector<std::pair<uintptr_t, uintptr_t>>&
     for (const Region& r : g_regions) out.push_back({(uintptr_t)r.data, (uintptr_t)r.size});
 }
 uint8_t hw_ram_byte(uint32_t addr) { return g_ram[(addr & (HW_RAM_SIZE - 1)) ^ 3]; }
+void hw_ram_write_byte(uint32_t addr, uint8_t v) { g_ram[(addr & (HW_RAM_SIZE - 1)) ^ 3] = v; }
 
 void hw_raise_irq(uint32_t bits) { raise_irq(bits); }
 
@@ -708,6 +709,7 @@ void hw_events(uint8_t* rdram, recomp_context* ctx) {
         netplay_frame(ctx, __builtin_return_address(0), g_in_irq);
         input_sample_frame();        // controls for the next frame
         { PerfTimer t(g_perf_sound); sound_frame(); }   // this frame's audio to the speakers / WAV
+        cheats_frame();
         raise_irq(1u << 0);
         if (g_frame <= 5 || g_frame % 60 == 0) fprintf(stderr, "[frame] %u  (%llu calls)\n", g_frame, (unsigned long long)g_ticks);
         {

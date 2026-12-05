@@ -460,6 +460,15 @@ static const char* key_name(int vk, bool shown) {
         b[0] = (char)vk; b[1] = 0;
         return b;
     }
+    if (shown && vk >= VK_OEM_1 && vk <= VK_OEM_102) {                // the character on this keyboard's key
+        const UINT c = MapVirtualKeyW((UINT)vk, MAPVK_VK_TO_CHAR) & 0xFFFF;
+        if (c > ' ' && c != 0x7F) {
+            char* b = buf[n++ & 7];
+            WideCharToMultiByte(CP_UTF8, 0, (const wchar_t*)&c, 1, b, 15, nullptr, nullptr);
+            b[strlen(b) < 15 ? strlen(b) : 15] = 0;
+            return b;
+        }
+    }
     for (auto& k : k_keys) if (k.vk == vk) return shown ? k.shown : k.name;
     if (vk == 0) return shown ? "\xE2\x80\x94" : "none";
     char* b = buf[n++ & 7];
@@ -551,6 +560,14 @@ static void defaults(Bindings* b) {
     memcpy(b->key[0], p1, sizeof p1);
     memcpy(b->key[1], p2, sizeof p2);
     memcpy(b->key[2], p3, sizeof p3);
+    // Start and coin go by the key's place on the top row (GitHub issue 6): on some keyboard layouts the keys
+    // there aren't Windows' "1" to "9", so the key in the "1" place is asked for by its scan code.
+    for (int pl = 0; pl < FE_PLAYERS; pl++)
+        for (int f : {FB_COUNT - 2, FB_COUNT - 1}) {
+            const int digit = b->key[pl][f] - '0';                      // (1-3 Start, 5-7 coin)
+            const UINT vk = MapVirtualKeyW((UINT)(0x01 + digit), MAPVK_VSC_TO_VK);   // scan codes 02-0A: 1-9
+            if (vk && !key_reserved((int)vk)) b->key[pl][f] = (int)vk;
+        }
     for (int pl = 0; pl < FE_PLAYERS; pl++) { b->scheme[pl] = SCHEME_STANDARD; b->custom[pl] = k_presets[SCHEME_STANDARD]; }
     b->deadzone = 0.35f;
     // save states: the same keys and buttons as in the other recomps (D:\Recomp Shared\TRACKER.md). The Standard
@@ -969,3 +986,27 @@ void fe_read_sticks(float v[FE_PLAYERS][2]) {
     }
 }
 
+
+// ---------------------------------------------------------------- the menu with the game's own controls
+// System > Game buttons in the menu (fe_menu_host.cpp): for cabinets and players who only have their game controls.
+// Which game control (FB_*) a key is for, for any player; -1 if none.
+int bind_game_control_of_key(int vk) {
+    if (vk <= 0) return -1;
+    for (int pl = 0; pl < FE_PLAYERS; pl++)
+        for (int fb = 0; fb < FB_COUNT; fb++)
+            if (g_b.key[pl][fb] == vk) return fb;
+    return -1;
+}
+// The game controls (FB_* bits) held on the players' controllers by their own button settings, leaving out the
+// buttons in `ignore` (SRC_* bits: the ones the menu already uses for something).
+uint32_t pad_game_controls_held(uint32_t ignore) {
+    uint32_t m = 0;
+    for (int pl = 0; pl < FE_PLAYERS; pl++) {
+        const PadRaw* p = player_pad(pl);
+        if (!p) continue;
+        const uint32_t held = held_sources(p) & ~ignore;
+        const PadLayout& L = layout(pl);
+        for (int fb = 0; fb < FB_COUNT; fb++) if (L.pad[fb] & held) m |= 1u << fb;
+    }
+    return m;
+}

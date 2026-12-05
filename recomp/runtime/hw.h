@@ -67,6 +67,8 @@ uint32_t hw_cart_read32(uint32_t offset);
 uint32_t* hw_phys_words(uint32_t phys);
 uint32_t hw_frame_number(void);
 uint8_t hw_ram_byte(uint32_t addr);        // one byte of main RAM (diagnostics)
+void hw_ram_write_byte(uint32_t addr, uint8_t v);   // (cheats.cpp)
+void cheats_frame(void);                   // once a frame, before the game's frame interrupt (cheats.cpp)
 
 // Called once per vblank, before the vblank interrupt is raised (video.cpp).
 void video_init(const char* rom_dir);

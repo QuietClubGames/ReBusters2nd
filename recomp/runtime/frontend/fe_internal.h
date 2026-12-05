@@ -47,6 +47,8 @@ static inline void crt_warp(float* x, float* y) {
 extern int g_aspect_mode;                            // ASPECT_*
 extern int g_gun_border;                             // settings.gun_border
 extern int g_hide_crosshairs;                        // video.cpp: settings.show_crosshairs off
+extern int g_cheats;                                // cheats.cpp: 1 life, 2 bombs, 4 credits
+extern int g_every_hit;                             // l7a1045.cpp: Sound > Every hit plays
 extern int g_music_gain, g_effects_gain;            // l7a1045.cpp: the music's and the effects' share, of 256 (Sound page)
 extern int g_gun_speaker_gain;                       // l7a1045.cpp: the gun speakers in the PC mix, of 256 (settings.gun_speaker, 0-100)
 
@@ -141,6 +143,8 @@ const char* pad_label_for(const char* xbox_name);  // "A" -> as printed on the p
 int  pad_menu_ok_src(void);                // SRC_A, or SRC_B on a Switch pad (its A is on the right)
 int  pad_menu_back_src(void);              // SRC_B, or SRC_A on a Switch pad
 uint32_t pad_held_all(void);              // SRC_* bits held on any connected pad
+int  bind_game_control_of_key(int vk);     // the game control (FB_*) a key is on, for any player; -1 none
+uint32_t pad_game_controls_held(uint32_t ignore);   // FB_* bits held on the players' pads, not counting `ignore` (SRC_* bits)
 int  pad_stick_dir(void);                  // left stick on any pad: bit0 up, 1 down, 2 left, 3 right
 // remappable actions: player * 16 + FB_*
 const char* bind_pad_name(int action);     // the first controller button on it

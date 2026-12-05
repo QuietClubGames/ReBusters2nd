@@ -769,6 +769,9 @@ README for 0.1.7: the menu section is written for Tabs (tabs table, Two steps / 
   also the gun buzz 0x21AA4F), but only 2-3% of hits in that window are lost. So it is the sound driver's own
   rule for how many effects it plays at once in busy moments, most likely as on the cabinet. Left as it is; the
   arcade videos can't settle it (they don't show how many hits were asked for).
+- **Corrected 2026-12-05:** the 19 above came from matching each request to any key-on of its sample nearby.
+  Matching one key-on to one request (work/hits, same logs) gives 177 of 3,445 never played (5%), nearly all
+  after frame 19,000 (the busy later stages). Sound > Every hit plays (below) fills them in.
 
 ## Show crosshairs, and light-gun outputs for recoil (2026-12-04, from GitHub issue 4)
 
@@ -800,3 +803,47 @@ again only after turning the setting off and on.
 - Fingerprints unchanged (headless runs don't call it).
 - Hook of the Reaper game file: extras/hook_of_the_reaper/bbust2.txt, the contributor's two-player file with
   "Players 3" and a P3 block copied from P2 (also attached to the release). Not tried in Hook of the Reaper here.
+
+## Every hit plays, cheats, the menu with game buttons, keys on other layouts (2026-12-05, TRACKER 6e/6f/6a/6b)
+
+**Sound > Every hit plays** (settings every_hit, on by default; issue 1). l7a1045.cpp, end of file. Hit
+requests (commands 201E/201C/201D/2020, sound.cpp calls L7A1045::hit_requested) wait 5 frames for a key-on of
+their sample (061431 / 05D95D / 05E645 / 062B12; a real one starts within 4); the key-on answers the newest
+waiting request. One that times out is played on one of 4 extra voices outside the chip. The sound program
+moves a hit's volume and filter several times a frame and never keys it off (it fades it to 0 and reuses the
+voice later), so the first voice of each hit is recorded: its state at key-on, then every register write (and
+clear) with the output-sample time and the voice's register column after it, until it is silent (env 0, target
+0), keyed off, reused (rekeyed / Start written) or 3 s. A complete one replaces an earlier cut-short one. The
+extra voice replays it through the same register code (apply_voice_reg, now shared with voiceregs_w) and the
+same sample maths (step_voice). Kept in static storage (L7A1045::hits()), not in the object, so save states and
+their size are unchanged and the V53 can't see the voices.
+- Checks (autoplay_long.txt, 26,000 frames, --wav, silent): option off = the WAV before the change, byte for
+  byte. On: 51 hits filled in (BBUST2_LOGHITS=1 lists them); the WAVs differ only in 36 stretches, each a
+  filled-in hit. A filled-in ricochet against a real one (BBUST2_SOLO=061431,061431): same peak (5537), shape
+  correlation 0.97, level within 4%. They play 83 ms late, as they can only be known to be missing then.
+- (WAV time = frame time + about 37 frames: the WAV starts when the sound board does.)
+
+**Cheats** (System page, off; issue 5). cheats.cpp, called from hw_events just before the vblank interrupt,
+off in online play. Life 0x19B74D + n*0x60 back to 50; bombs 0x19B753 + n*0x60 kept at >= 3 (P1 3 -> 2 on a
+bomb, 2 -> 3 on a pickup); credits 0x184589 kept at >= 9. Found with BBUST2_RAMDUMP (RAM to ram_<frame>.bin)
+around autoplay's bomb presses and three coins on a fresh nvram (0, 1, 2, 3: one address). Tested: life stays
+50 and bombs 3 through autoplay; with free play off and no coin, Start began a game. No ammo cheat: the normal
+gun's count dips for one frame per shot and is back at 100 at once. MAME's own cheat file isn't read or shipped.
+
+**System > Game buttons in the menu** (settings menu_game_buttons, on). fe_menu_host.cpp: a key that isn't
+already a menu key and is a player's game key: directions move, trigger OK, pump Back, bomb next tab (Start and
+coin nothing: Start would also join a player as the game resumes). So Q (P2 bomb) stays previous tab and S (P2
+pump) stays "save here". Pads: the players' own trigger / pump / bomb buttons, leaving out those the menu
+already uses (A, B, X, Y, LB, RB, Start, Back, D-pad), so RT (Standard fire) now chooses. Made to match ReFury's
+game_key_in_menu / game_pad_in_menu (same row name, ini key, "the menu's own keys win", pad directions on
+spare buttons move too); the differences are the game's: three buttons, so the bomb is the one "next
+section", and Start does nothing (ReFury: Start closes the menu). Guns: trigger = click
+= choose and pump = right click = back already. Tested with --test-keys and --shot-every 13 (menu pictures
+are numbered by displayed frame while paused): C changed tab, F moved down, Z switched the row, X resumed.
+
+**Keys on other layouts** (issue 6). Bindings are Windows virtual-key codes, read with GetAsyncKeyState: the
+character a layout gives a key, not its place. Start and coin could already be changed per player (Controls >
+Show: Cabinet ...). The default Start and coin keys (1-3, 5-7) are now taken from the top row's scan codes
+(MapVirtualKeyW 02-0A), so they are the keys in those places on any layout (unchanged on US / UK QWERTY,
+QWERTZ and AZERTY, where those keys are VK 1-9). Symbol keys (VK_OEM_*) are shown with the character on the
+player's own keyboard (MapVirtualKeyW VK_TO_CHAR), not the US one.

@@ -269,6 +269,7 @@ extern "C" void sound_frame(void) {
         }
     }
     sound_run();
+    if (g_enabled && !sound_skipped()) g_dsp.hits_frame(hw_frame_number());
     if (g_log && hw_frame_number() % 30 == 0)
         fprintf(stderr, "[snd %u] status: V53 %04X:%04X, key-ons %llu, DMA words %llu, dsp dma %d, latches main %04X %04X sound %04X %04X\n",
                 hw_frame_number(), g_cpu.cs(), g_cpu.ip(), (unsigned long long)g_keyons, (unsigned long long)g_dma_words,
@@ -350,6 +351,7 @@ extern "C" void sound_main_write(uint32_t pa, uint32_t v, uint32_t mask) {
                 g_latch_read = false;
                 g_last_cmd = (uint32_t)main_latch[0] << 16 | main_latch[1];
             }
+            L7A1045::hit_requested(main_latch[0]);                    // (Sound > Every hit plays)
             if (main_latch[0] == 0x0109) g_ff_clears_seen++;          // (demos: fe_window.cpp's fast-forward)
             if (g_running) g_cpu.set_input_line(v53::V53A::LINE_IRQ5, true);
             if (netplay_active()) netplay_sound_command((uint32_t)main_latch[0] << 16 | main_latch[1]);

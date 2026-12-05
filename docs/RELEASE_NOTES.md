@@ -1,5 +1,23 @@
 # ReBusters 2nd release notes
 
+## 0.1.9
+
+- **Sound > Every hit plays** (on): in busy moments the arcade's own sound program skips some bullet-hit
+  sounds, about 1 in 20 at the worst. ReBusters 2nd now plays those itself, a moment late. Turn it off to
+  hear exactly what the arcade does.
+- **Cheats** on the System page, off unless you turn them on: infinite life, infinite bombs, infinite
+  credits. They don't work in online play.
+- **System > Game buttons in the menu** (on): for arcade cabinets, the keys and buttons you set for playing
+  also work the menu. Aim moves, the trigger chooses, the pump goes back, the bomb changes tab. The usual menu
+  keys and buttons still work.
+- **Start and Insert coin on other keyboard layouts** (issue 6): the default keys are now the ones in the
+  1, 2, 3 and 5, 6, 7 places on any keyboard (on a French keyboard, &, é, " and so on), and the Controls page
+  shows keys as your keyboard prints them. Keys you already set are kept; **Restore defaults** on the Controls
+  page picks up the new ones.
+
+Same install as before: download `ReBusters2nd-Setup.zip`, run `Setup.exe` and install into the same folder.
+Your settings, controls, save memory and save states are kept.
+
 ## 0.1.8
 
 - **Separate volumes for music and sound effects** (Sound page: Music, Effects), as asked for in issue 1. The

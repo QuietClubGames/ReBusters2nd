@@ -18,6 +18,8 @@ void settings_defaults(Settings* s) {
     s->volume = 100;
     s->music_volume = 100;
     s->show_crosshairs = 1;
+    s->every_hit = 1;
+    s->menu_game_buttons = 1;
     s->effects_volume = 100;
     s->gun_speaker = 50;           // the old "Quiet": see l7a1045.cpp, k_out_mix
     s->bg_sound = 1;               // as before: the sound carries on behind other windows
@@ -54,6 +56,11 @@ static const struct { const char* key; size_t ofs; int lo, hi; } k_fields[] = {
     {"sides", offsetof(Settings, sides), 0, 2},
     {"show_crosshairs", offsetof(Settings, show_crosshairs), 0, 1},
     {"gun_outputs", offsetof(Settings, gun_outputs), 0, 1},
+    {"every_hit", offsetof(Settings, every_hit), 0, 1},
+    {"cheat_life", offsetof(Settings, cheat_life), 0, 1},
+    {"cheat_bombs", offsetof(Settings, cheat_bombs), 0, 1},
+    {"cheat_credits", offsetof(Settings, cheat_credits), 0, 1},
+    {"menu_game_buttons", offsetof(Settings, menu_game_buttons), 0, 1},
     {"picture_shape", offsetof(Settings, aspect), 0, 2},     // (3, widescreen, not offered for this game)
     {"widescreen_hud_edges", offsetof(Settings, hud_edges), 0, 1},
     {"widescreen_2d", offsetof(Settings, wide_2d), 0, 1},

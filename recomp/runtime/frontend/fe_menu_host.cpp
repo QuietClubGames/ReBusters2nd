@@ -41,6 +41,8 @@ static void apply(int save) {
     g_aspect_mode = g_settings.aspect;
     g_gun_border = g_settings.gun_border;
     g_hide_crosshairs = !g_settings.show_crosshairs;
+    g_every_hit = g_settings.every_hit;
+    g_cheats = (g_settings.cheat_life ? 1 : 0) | (g_settings.cheat_bombs ? 2 : 0) | (g_settings.cheat_credits ? 4 : 0);
     audio_out_set_device(g_settings.audio_device);     // (does nothing unless it changed)
     {   // Music and Effects (Sound page): the same curve as Volume, out of 256
         const int m = g_settings.music_volume, e = g_settings.effects_volume;
@@ -202,6 +204,7 @@ void menu_host_init(void) {
 
 // ---------------------------------------------------------------- input
 static uint32_t g_prev_held;
+static uint32_t g_prev_game = ~0u;   // game controls held on pads last frame (System > Game buttons in the menu)
 static int g_prev_dir;
 static float g_dir_timer;
 static bool g_combo_latched;
@@ -303,6 +306,22 @@ static void keyboard(void) {
         case VK_DELETE: if (!repeat) ui_key(UI_Y, UI_DEV_KEYBOARD); break;           // (the SAVES page: delete)
         case 'Q': case VK_PRIOR: ui_key(UI_PREV_TAB, UI_DEV_KEYBOARD); break;
         case 'E': case VK_NEXT: ui_key(UI_NEXT_TAB, UI_DEV_KEYBOARD); break;
+        default:
+            // System > Game buttons in the menu: a player's own game keys work too (a key the menu already uses,
+            // above, keeps only its menu meaning): directions move, trigger chooses, pump goes back, bomb
+            // changes tab. Start and coin do nothing here (Start would also join a player once the game resumed).
+            if (g_settings.menu_game_buttons) {
+                switch (bind_game_control_of_key(vk)) {
+                case FB_UP: ui_key(UI_UP, UI_DEV_KEYBOARD); break;
+                case FB_DOWN: ui_key(UI_DOWN, UI_DEV_KEYBOARD); break;
+                case FB_LEFT: ui_key(UI_LEFT, UI_DEV_KEYBOARD); break;
+                case FB_RIGHT: ui_key(UI_RIGHT, UI_DEV_KEYBOARD); break;
+                case FB_B1: if (!repeat) ui_key(UI_OK, UI_DEV_KEYBOARD); break;
+                case FB_B2: if (!repeat) ui_key(UI_BACK, UI_DEV_KEYBOARD); break;
+                case FB_B3: if (!repeat) ui_key(UI_NEXT_TAB, UI_DEV_KEYBOARD); break;
+                }
+            }
+            break;
         }
     }
 }
@@ -421,8 +440,27 @@ static void controller(float dt) {
         if (pressed & (1u << SRC_X)) ui_key(UI_X, UI_DEV_PAD);
         if (pressed & (1u << SRC_Y)) ui_key(UI_Y, UI_DEV_PAD);
         if ((pressed & start_bit) && !(held & back_bit)) ui_key(UI_CLOSE, UI_DEV_PAD);
+        // System > Game buttons in the menu (as in the other recomps: ReFury game_pad_in_menu): the buttons a player
+        // set for their game controls, where the menu doesn't already use that button (an arcade stick's buttons,
+        // a trigger on RT): directions move, trigger chooses, pump goes back, bomb changes section
+        uint32_t game = 0;
+        if (g_settings.menu_game_buttons) {
+            const uint32_t menu_srcs = (1u << pad_menu_ok_src()) | (1u << pad_menu_back_src()) | (1u << SRC_LB) |
+                (1u << SRC_RB) | (1u << SRC_X) | (1u << SRC_Y) | start_bit | back_bit | (1u << SRC_DUP) |
+                (1u << SRC_DDOWN) | (1u << SRC_DLEFT) | (1u << SRC_DRIGHT);
+            game = pad_game_controls_held(menu_srcs);
+            const uint32_t game_pressed = game & ~g_prev_game;
+            if (game_pressed & (1u << FB_B1)) ui_key(UI_OK, UI_DEV_PAD);
+            if (game_pressed & (1u << FB_B2)) ui_key(UI_BACK, UI_DEV_PAD);
+            if (game_pressed & (1u << FB_B3)) ui_key(UI_NEXT_TAB, UI_DEV_PAD);
+            g_prev_game = game;
+        }
         // directions from the D-pad or the stick, with key repeat
         int dir = pad_stick_dir();
+        if (game & (1u << FB_UP)) dir |= 1;
+        if (game & (1u << FB_DOWN)) dir |= 2;
+        if (game & (1u << FB_LEFT)) dir |= 4;
+        if (game & (1u << FB_RIGHT)) dir |= 8;
         if (held & (1u << SRC_DUP)) dir |= 1;
         if (held & (1u << SRC_DDOWN)) dir |= 2;
         if (held & (1u << SRC_DLEFT)) dir |= 4;
@@ -439,6 +477,7 @@ static void controller(float dt) {
         g_prev_dir = dir;
     } else {
         g_prev_dir = 0;
+        g_prev_game = ~0u;          // (a button already held when the menu opens isn't a press in it)
     }
     g_prev_held = held;
 }

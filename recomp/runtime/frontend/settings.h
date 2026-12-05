@@ -18,6 +18,9 @@ struct Settings {
     int monitor;          // 0 = the monitor the window is on / primary, else 1-based display number
     int aspect;           // ASPECT_*
     int show_crosshairs;  // 1 = the game's aiming sights are drawn (0 hides them: light guns; aiming unchanged)
+    int menu_game_buttons; // 1 = Game buttons in the menu: the menu also answers to the players' own game keys and buttons (fe_menu_host.cpp)
+    int every_hit;
+    int cheat_life, cheat_bombs, cheat_credits;   // System > Cheat: ... (cheats.cpp), off by default        // 1 = a bullet hit the sound program skipped is played anyway (l7a1045.cpp, "Every hit plays")
     int gun_outputs;      // 1 = light-gun outputs (recoil etc.) on 127.0.0.1:8000 for Hook of the Reaper (gun_outputs.cpp)
     int sides;            // what fills the screen beside a 4:3 picture: 0 black, 1 the picture blurred, 2 bezel art (bezel.png)
     int hud_edges;        // widescreen: 1 = the fight display (health bars, boxes) sits at the screen edges, 0 = arcade position

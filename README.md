@@ -219,6 +219,16 @@ controller button to add it (again to take it off; up to three per control), or 
 keyboard key. Esc closes the box. **Restore defaults** puts all three players back on the original keys and
 the Standard scheme.
 
+**Start and Insert coin** are there too: **Show: Cabinet, sticks, starting over**. Keys go by the character
+printed on them (the key you press is the key you get, on any keyboard layout), except that the default Start
+and coin keys (1-3 and 5-7) go by their place on the top row, so they work even where those keys type
+something else.
+
+**The menu with your game controls:** with **System → Game buttons in the menu** on (it is, unless you turn it
+off), the menu also answers to each player's own controls: aim moves, the trigger chooses, the pump goes
+back, the bomb changes tab. Handy on a cabinet. A key the menu already uses (Q, E, S, the arrows, Enter, Esc)
+keeps its menu meaning only.
+
 <br clear="right">
 
 ## Two or three players
@@ -276,9 +286,9 @@ the Sound page; the System page; the Quit box.*
 | **Resume** | Straight back to the game |
 | **Save states** | Eight slots with pictures and dates: Enter (A) load, F5 (X) save here, Delete (Y) delete. Saving over a filled slot replaces it at once; deleting asks for a second press |
 | **Picture** | Window / borderless / exclusive full screen, window size, monitor, picture shape (4:3, stretch, whole-number), sides (what fills the screen beside the 4:3 picture: black, a dark blurred copy of the game, or bezel art of your own), enhanced or original graphics, quality, screen filter (sharp, smooth, scanlines, CRT, CRT curved, with a preview card showing the paused game close up through it), frame pacing, graphics card, light-gun border, frame-rate counter |
-| **Sound** | Volume, Music and Effects (each against the other, so you can turn the music down under the gunfire), gun speaker (a slider for the sounds the cabinet played from a small speaker inside each gun, such as the buzz while firing and the reload click; 50% is its usual level), mute, sound in the background (on / off), sound output (Automatic or any of the PC's speakers, headphones, TVs) |
+| **Sound** | Volume, Music and Effects (each against the other, so you can turn the music down under the gunfire), gun speaker (a slider for the sounds the cabinet played from a small speaker inside each gun, such as the buzz while firing and the reload click; 50% is its usual level), every hit plays (on), mute, sound in the background (on / off), sound output (Automatic or any of the PC's speakers, headphones, TVs) |
 | **Controls** | Mice (one player, or one per player), mouse speed, show crosshairs, light-gun outputs, controller schemes, keys and buttons for each player, sticks, stick speed, dead zone, restore defaults |
-| **System** | The arcade's settings (below), the BIOS region, the arcade's operator menu, pause in the background (off unless you turn it on), Menu style (Tabs, Two steps or Quick), Menu mouse |
+| **System** | The arcade's settings (below), the BIOS region, the arcade's operator menu, pause in the background (off unless you turn it on), Menu style (Tabs, Two steps or Quick), Menu mouse, Game buttons in the menu (on), cheats (infinite life, bombs, credits) |
 | **Online** | Experimental. Host a game, join one by address, input delay, this PC's address, leave |
 | **Quit** | A small box: back to the game, restart the game, or quit to the desktop |
 
@@ -328,6 +338,10 @@ menu (still there: System page, or F2). They apply straight away.
 - **Demo sound**: whether the attract demo plays sound.
 - **Coin price** and **continue price** (with free play off).
 - **BIOS region**: which of the board's BIOS chips to use (its start-up screens). Applies after a restart.
+
+**Cheats** (System page, all off unless you turn them on, not in online play): **infinite life**, **infinite
+bombs** (never fewer than three) and **infinite credits** (for when free play is off). There's no ammo
+cheat because the normal gun never runs out.
 
 <br clear="right">
 

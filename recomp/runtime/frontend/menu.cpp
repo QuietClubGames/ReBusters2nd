@@ -79,6 +79,11 @@ ACCESS(aspect, aspect)
 ACCESS(sides, sides)
 ACCESS(show_crosshairs, show_crosshairs)
 ACCESS(gun_outputs, gun_outputs)
+ACCESS(every_hit, every_hit)
+ACCESS(menu_game_buttons, menu_game_buttons)
+ACCESS(cheat_life, cheat_life)
+ACCESS(cheat_bombs, cheat_bombs)
+ACCESS(cheat_credits, cheat_credits)
 static int sides_shown(void) { return g_settings.aspect != ASPECT_STRETCH; }   // (stretched, there are none)
 ACCESS(hud_edges, hud_edges)
 ACCESS(wide_2d, wide_2d)
@@ -340,6 +345,7 @@ static const Item k_audio[] = {
     SLIDER("Music", "The music, against the effects. The arcade board plays both on one sound chip; ReBusters 2nd tells them apart by the recordings they use.", get_music_volume, set_music_volume, 0, 100, 5),
     SLIDER("Effects", "Gunfire, hits, monsters and voices, against the music (the gun speakers have their own slider).", get_effects_volume, set_effects_volume, 0, 100, 5),
     SLIDER("Gun speaker", "Sounds the cabinet played from a small speaker inside each gun: a buzz while firing, the reload click, the continue countdown. 50% is the level it always had; at 100% the buzz is about as loud as everything else together.", get_gun_speaker, set_gun_speaker, 0, 100, 5),
+    TOGGLE("Every hit plays", "In busy moments the arcade's sound program skips some bullet-hit sounds (about 1 in 20 at the worst). On: ReBusters 2nd plays those itself, a moment late. Off: exactly as the arcade.", get_every_hit, set_every_hit),
     TOGGLE("Mute", "Silence all sound.", get_mute, set_mute),
     TOGGLE("Sound in the background", "Off: the game goes quiet while another window is in front, and the sound comes back when you return.", get_bg_sound, set_bg_sound),
     DCHOICE("Sound output", "Where the sound plays: speakers, headphones, a TV. Automatic follows the Windows default. Changes straight away.", get_audio_dev, set_audio_dev, count_audio_devs, name_audio_dev, nullptr),
@@ -409,6 +415,11 @@ static const Item k_system[] = {
     // this menu
     CHOICE("Menu style", "Two steps: choose a section on the left, A to go in, B to come back. Quick: LB / RB change the section and the settings are chosen straight away. Tabs: as Quick, with the sections as tabs across the top, the preview bigger and the logo behind the settings.", get_menu_style, set_menu_style, k_menu_style, nullptr),
     TOGGLE("Menu mouse", "Shows the mouse pointer while this menu is open: point and click to choose, right click goes back, the wheel scrolls.", get_menu_mouse, set_menu_mouse),
+    TOGGLE("Game buttons in the menu", "For arcade cabinets: the keys and buttons you set for playing also work this menu. Aim moves, the trigger chooses, the pump goes back, the bomb changes section. The usual menu keys and buttons still work.", get_menu_game_buttons, set_menu_game_buttons),
+    // cheats (cheats.cpp; GitHub issue 5)
+    TOGGLE_EN("Cheat: infinite life", "Every player's life stays full. Not in online play.", get_cheat_life, set_cheat_life, offline),
+    TOGGLE_EN("Cheat: infinite bombs", "Every player always has bombs. Not in online play.", get_cheat_bombs, set_cheat_bombs, offline),
+    TOGGLE_EN("Cheat: infinite credits", "With free play off, the credits never run out. Not in online play.", get_cheat_credits, set_cheat_credits, offline),
 };
 // Online play (netplay.cpp). Hosting and joining restart the game: both players' machines start from power on
 // with the host's settings, which is what keeps them identical.

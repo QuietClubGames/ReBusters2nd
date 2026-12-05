@@ -80,4 +80,24 @@ private:
     static void advance_history(Voice& v, uint32_t address, uint32_t count);
     int32_t read_sample(uint8_t sample_type, uint32_t address) const;
     int32_t interpolated_sample(const Voice& v, uint32_t address, uint32_t frac) const;
+
+private:
+    // what a write to a voice register does to the voice (regs(i): the voice's register i after the write);
+    // true if it keys the voice off. Shared by the chip's own voices and the extra hit voices below.
+    template <class R> static bool apply_voice_reg(Voice& v, R regs, int reg, int offset, uint16_t data);
+    template <class R> static void calc_loop_start(Voice& v, R regs);
+
+    // Sound > Every hit plays (l7a1045.cpp, "Every hit plays"): extra voices outside the chip that replay a hit
+    // sound the sound program was asked for and skipped. Kept in static storage, not in the object, so that
+    // save states (the object's bytes) are unchanged and the sound program never sees them.
+    struct Hits;
+    static Hits& hits();
+    void hits_keyon(int channel);
+    void hits_write(int channel, int reg, int offset, uint16_t data, bool atomic);
+    void hits_generated(int count);
+    void hits_render(int32_t* out, int count);
+    int32_t step_voice(Voice& v) const;
+public:
+    static void hit_requested(uint16_t command);   // the game gave the board this command (sound.cpp)
+    void hits_frame(uint32_t frame);               // once a frame: hits not started in time are played here
 };
