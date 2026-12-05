@@ -118,7 +118,27 @@ uint16_t sound_comms_r(uint32_t offset) {
     return 0;
 }
 
+// Diagnostics (env BBUST2_LOGPC=from_frame,to_frame): the V53's address at each sound chip access, as the linear
+// PS:IP and the sound RAM byte it is in (through the bank of its 64 KB window), to find the driver's code.
+static bool logpc_on(void) {
+    static unsigned from = 0, to = 0;
+    static const bool on = [] { const char* e = getenv("BBUST2_LOGPC"); if (e) sscanf(e, "%u,%u", &from, &to); return e != nullptr; }();
+    return on && hw_frame_number() >= from && hw_frame_number() <= to;
+}
+static void logpc(char rw, uint16_t port, uint16_t data) {
+    const uint32_t pc = g_cpu.pc();
+    fprintf(stderr, "[pc %u] %c port %X = %04X at %05X (ram %06X)\n", hw_frame_number(), rw, port, data, pc,
+            (uint32_t(m_bank[(pc >> 16) & 0xf]) << 16) | (pc & 0xffff));
+}
+
 void io_w16(uint16_t port, uint16_t data, uint16_t mask) {
+    if (port < 0x10 && logpc_on()) logpc('W', port, data);
+    {   // Diagnostics (env BBUST2_PCHIT=hex,hex,...): a line for each sound chip write made from those V53 addresses.
+        static std::vector<uint32_t> at = [] { std::vector<uint32_t> v; const char* e = getenv("BBUST2_PCHIT");
+            for (const char* p = e; p && *p;) { v.push_back((uint32_t)strtoul(p, nullptr, 16)); const char* c = strchr(p, ','); if (!c) break; p = c + 1; } return v; }();
+        if (!at.empty() && port < 0x10 && std::find(at.begin(), at.end(), g_cpu.pc()) != at.end())
+            fprintf(stderr, "[pchit %u] %05X port %X = %04X\n", hw_frame_number(), g_cpu.pc(), port, data);
+    }
     if (port < 0x10) {
         dsp_update_to(now_cycles());
         if ((port & 0xe) == 0x8) { if (data & 0x100) g_keyons++; SLOG("DSP control %04X\n", data); }
@@ -130,7 +150,7 @@ void io_w16(uint16_t port, uint16_t data, uint16_t mask) {
     // 0x80: unknown (MAME logs it)
 }
 uint16_t io_r16(uint16_t port) {
-    if (port < 0x10) { dsp_update_to(now_cycles()); return g_dsp.io_read(port); }
+    if (port < 0x10) { dsp_update_to(now_cycles()); const uint16_t v = g_dsp.io_read(port); if (logpc_on()) logpc('R', port, v); return v; }
     if (port >= 0x100 && port < 0x110) return sound_comms_r(port & 0xe);
     return 0;
 }
@@ -258,6 +278,17 @@ extern "C" void sound_run(void) {
 // Once per frame: hand the generated audio to the output.
 extern "C" void sound_frame(void) {
     if (!g_enabled) return;
+    {   // Diagnostics (env BBUST2_SNDDUMP=frame): the 2 MB sound RAM as the V53 sees bytes, to snd_<frame>.bin,
+        // and its 16 bank entries to snd_<frame>.banks.
+        static const unsigned dump_at = getenv("BBUST2_SNDDUMP") ? (unsigned)atoi(getenv("BBUST2_SNDDUMP")) : 0;
+        if (dump_at && hw_frame_number() == dump_at) {
+            std::vector<uint8_t> b(0x200000);
+            for (uint32_t i = 0; i < b.size(); i++) b[i] = g_soundram[i ^ 3];
+            const std::string n = "snd_" + std::to_string(dump_at);
+            if (FILE* f = fopen((n + ".bin").c_str(), "wb")) { fwrite(b.data(), 1, b.size(), f); fclose(f); }
+            if (FILE* f = fopen((n + ".banks").c_str(), "wb")) { fwrite(m_bank, 1, 16, f); fclose(f); }
+        }
+    }
     {   // Tests (env BBUST2_SND_INJECT="F:LATCH;..."): give the board that command (hex) on frame F, as the game would.
         static const char* spec = getenv("BBUST2_SND_INJECT");
         for (const char* p = spec; p && *p;) {

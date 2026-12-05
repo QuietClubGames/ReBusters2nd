@@ -772,6 +772,8 @@ README for 0.1.7: the menu section is written for Tabs (tabs table, Two steps / 
 - **Corrected 2026-12-05:** the 19 above came from matching each request to any key-on of its sample nearby.
   Matching one key-on to one request (work/hits, same logs) gives 177 of 3,445 never played (5%), nearly all
   after frame 19,000 (the busy later stages). Sound > Every hit plays (below) fills them in.
+- **Corrected again 2026-12-05 (evening):** not the arcade's rule after all, but voices that never came free
+  here; see "Sounds cut off when busy" below. With that fixed, none are skipped.
 
 ## Show crosshairs, and light-gun outputs for recoil (2026-12-04, from GitHub issue 4)
 
@@ -870,3 +872,28 @@ the same fingerprint); after a chord, Start still starts a game; Start / coin / 
 open menu leave it open (same fingerprint as without them). Windowed runs need a --test-keys entry, or Pause in
 the background stops them when the window isn't in front. Clean boot and autoplay fingerprints unchanged
 (A946DC8D0893D232 / F6DE8383EAE0219B). Not tried on a real cabinet encoder.
+
+## Sounds cut off when busy: voices that never came free (GitHub issue 1, 2026-12-05)
+
+After 0.1.10 the reporter said sounds were "still cut off when it gets busy". Every hit plays only filled in
+hits that never started; this was sounds started and then stopped early.
+- Measured (BBUST2_LOGSTEAL, l7a1045.cpp: at each key-on, what the voice was still playing): over autoplay_long
+  (30,000 frames) 1,100 of 3,269 hit key-ons had their voice taken while still loud, many within 35 ms.
+- Why (BBUST2_LOGPC, BBUST2_SNDDUMP, BBUST2_PCHIT in sound.cpp: the V53 address at chip accesses, the sound RAM,
+  and a line per write from given addresses; driver in bank 0x1F): the driver keeps a table of its 32 voices
+  (segment 0x399, 0x1502 + n * 0x17E; +0xEA state, 0 = free; +0xF group). A voice is freed only after the address
+  it reads back (register 0) has passed the sample's end (0x9FE7), then faded to 0 (target 0 / step FA24, state
+  4, then 0). For a hit it sets up two or three voices and keys on only the last; the others are silenced by
+  clearing their volume (port C), which since 2026-11-30 also keys them off here (the fix for doubled, hollow
+  hits). A voice not keyed on didn't run at all here, so their addresses stayed at the start and they were never
+  freed: at frame 11,050 all 31 were "busy", nine of them silent and unmoving for minutes, and the driver's
+  steal routine (0xE153-0xE2E9: lowest priority, quietest, oldest) took voices that were still playing.
+- Fix: a voice that isn't keyed on still runs, silently (L7A1045::run_silent: its address, volume envelope and
+  filter envelope move on as when playing; no sound). The spare voices stay silent (one key-on per hit request:
+  3,446 for 3,445), so the hollow-hit fix holds. BBUST2_FROZEN_VOICES=1 gives the old behaviour for comparison.
+- Result, autoplay_long 30,000 frames: hits cut off while loud 1,100 -> 244 (under 100 ms old: 575 -> 111); hit
+  key-ons 3,269 -> 3,446, and Every hit plays now has nothing to fill in (177 -> 0): the "hits the arcade's own
+  program skipped" (NOTES above) were this fault, not the arcade. The remaining cut-offs are mostly music notes the
+  song itself plays again on the same voice (every ~185 ms). WAV, 12,000 frames: about 13% louder overall (more
+  sounds play to the end), no clipping. Fingerprints unchanged (A946DC8D0893D232 / F6DE8383EAE0219B).
+- Not compared against the arcade videos for this; not heard by a person.

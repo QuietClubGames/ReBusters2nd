@@ -1,5 +1,16 @@
 # ReBusters 2nd release notes
 
+## 0.1.11
+
+- **Sounds no longer cut off when the screen gets busy** (issue 1). The game sets up spare sound-chip voices for
+  each hit and expects them to run out and come free again; here they never did, so voices stayed taken and the
+  game cut off sounds that were still playing to make room. Fixed: in a long three-player test, hit sounds cut
+  off while still loud fell from 1,100 to 244, and every hit now plays (before, 177 never did). The overall sound
+  is a little fuller, as more sounds play to the end.
+
+Same install as before: download `ReBusters2nd-Setup.zip`, run `Setup.exe` and install into the same folder.
+Your settings, controls, save memory and save states are kept.
+
 ## 0.1.10
 
 - **Coin + Start opens the menu**, for arcade cabinets whose controls send only the game keys (no Esc or Tab):

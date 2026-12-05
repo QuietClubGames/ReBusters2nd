@@ -97,6 +97,7 @@ private:
     void hits_generated(int count);
     void hits_render(int32_t* out, int count);
     int32_t step_voice(Voice& v) const;
+    static void run_silent(Voice& v, int count);   // a voice not keyed on: its address still runs
 public:
     static void hit_requested(uint16_t command);   // the game gave the board this command (sound.cpp)
     void hits_frame(uint32_t frame);               // once a frame: hits not started in time are played here

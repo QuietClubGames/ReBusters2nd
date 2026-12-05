@@ -142,7 +142,39 @@ static bool is_music_sample(uint32_t start) {
     return std::binary_search(std::begin(k_music_samples), std::end(k_music_samples), start);
 }
 uint64_t g_l7a_send_samples[8];         // diagnostics: samples sent to each individual output
+// Diagnostics (env BBUST2_LOGSTEAL): at each key-on, what the voice was still playing (cut off?): its sample, age,
+// peak and last level (filtered output x envelope >> 16, while keyed on), envelope and target.
+static struct { uint32_t start, keyon_sample; int32_t peak, last; bool ended; uint16_t env, target, step; } g_shadow[32];
+static uint64_t g_out_samples;
 uint64_t g_l7a_keyons[32];              // diagnostics: key-ons per voice (which voices the music uses)
+
+// A voice that isn't keyed on: its address, volume envelope and filter envelope move on as when playing (the same
+// rules as generate), with no sound.
+void L7A1045::run_silent(Voice& v, int count) {
+    uint32_t pos = v.pos, frac = v.frac;
+    for (int j = 0; j < count; j++) {
+        pos += frac >> 12;
+        frac = (frac & 0xfff) + v.step;
+        if (v.end > v.start && v.start + pos >= v.end) pos = (v.end - v.start) - v.loop_start;
+        v.env_pos += v.env_step;
+        const int steps = (int)(v.env_pos / 0x100);
+        if (steps > 0) {
+            if (v.env_volume < v.env_target) v.env_volume += (uint16_t)std::min(steps, v.env_target - v.env_volume);
+            else if (v.env_volume > v.env_target) v.env_volume -= (uint16_t)std::min(steps, v.env_volume - v.env_target);
+        }
+        v.env_pos &= 0xff;
+        v.flt_pos += v.flt_step;
+        const int flt_steps = (int)(v.flt_pos / 0x100);
+        if (flt_steps > 0) {
+            if (v.flt_freq < v.flt_target) v.flt_freq += (uint16_t)std::min(flt_steps, v.flt_target - v.flt_freq);
+            else if (v.flt_freq > v.flt_target) v.flt_freq -= (uint16_t)std::min(flt_steps, v.flt_freq - v.flt_target);
+        }
+        v.flt_pos &= 0xff;
+    }
+    v.pos = pos;
+    v.frac = frac;
+    v.history_count = 0;
+}
 
 void L7A1045::generate(int32_t* out, int count) {
     for (int j = 0; j < count * 2; j++) out[j] = 0;
@@ -155,7 +187,17 @@ void L7A1045::generate(int32_t* out, int count) {
     // to the music without the effects or the other way round.
     static const uint32_t heard = [] { const char* e = getenv("BBUST2_VOICE_MASK"); return e ? (uint32_t)strtoul(e, nullptr, 16) : 0xFFFFFFFFu; }();
     for (int i = 0; i < NUM_VOICES; i++) {
-        if (!(m_key & (1u << i))) continue;
+        if (!(m_key & (1u << i))) {
+            // A voice that isn't keyed on is silent, but its sample address keeps running (GitHub issue 1, 2026-12-05).
+            // The sound program frees a voice only when the address it reads back has passed the sample's end
+            // (driver code at 0x9FE7). For a hit it sets up two or three voices and keys on only the last; the
+            // others are silenced by clearing their volume (atomic_w) and must still run out, or they are never
+            // freed: frozen, up to nine of the 31 voices stayed taken for good, and the program cut off sounds that
+            // were still playing to make room (ten times as many cut-offs over 12,000 frames of autoplay).
+            static const bool frozen = getenv("BBUST2_FROZEN_VOICES") != nullptr;   // (diagnostics: the old way)
+            if (i != 0 && !frozen) run_silent(m_voice[i], count);
+            continue;
+        }
         int32_t* const real_out = out;
         static int32_t sink[4096 * 2];
         if (!(heard & (1u << i))) out = sink;           // (count is at most a few hundred samples)
@@ -224,7 +266,16 @@ void L7A1045::generate(int32_t* out, int count) {
         vptr->pos = pos;
         vptr->frac = frac;
         out = real_out;
+        {   // (BBUST2_LOGSTEAL) how loud this voice was at the end of this block, and whether its sample has run out
+            const int32_t pk = (int32_t)std::min<int64_t>((int64_t)std::abs(vptr->l) * vptr->env_volume >> 16, 0x7fffffff);
+            g_shadow[i].peak = std::max(g_shadow[i].peak, pk);
+            g_shadow[i].last = pk;
+            g_shadow[i].start = start;
+            g_shadow[i].ended = !vptr->loop_start && (end > start) && (start + pos + 1 >= end);
+            g_shadow[i].env = vptr->env_volume; g_shadow[i].target = vptr->env_target; g_shadow[i].step = vptr->env_step;
+        }
     }
+    g_out_samples += (uint64_t)count;
     if (sends_file) fwrite(sends, sizeof(float) * 16, (size_t)count, sends_file);
     hits_render(out, count);
     hits_generated(count);
@@ -398,6 +449,13 @@ void L7A1045::control_w(uint16_t data) {
                     vptr->env_target, vptr->env_step, vptr->flt_freq, vptr->flt_target, vptr->flt_step,
                     vptr->flt_resonance, vptr->l_volume, vptr->r_volume, vptr->send_dest, vptr->send_level);
         hits_keyon(m_cur_channel);
+        static const bool logsteal = getenv("BBUST2_LOGSTEAL") != nullptr;
+        auto& sh = g_shadow[m_cur_channel & 31];
+        if (logsteal)
+            fprintf(stderr, "[steal %u] v%02d old %06X age %u ms peak %d env %04X->%04X/%04X ended %d last %d -> new %06X\n",
+                    hw_frame_number(), m_cur_channel, sh.start, (unsigned)((g_out_samples - sh.keyon_sample) * 1000 / 44100),
+                    sh.peak, sh.env, sh.target, sh.step, (int)sh.ended, sh.last, vptr->start);
+        sh.keyon_sample = (uint32_t)g_out_samples; sh.peak = sh.last = 0; sh.ended = false;
     }
     // DMA start/stop: the owner (sound.cpp) checks dma_running() and raises DRQ every 8 samples.
 }
