@@ -100,6 +100,10 @@ static int32_t (*JoystickInstanceID)(Joystick*);
 static int (*JoystickGetAttached)(Joystick*);
 static int (*JoystickNumAxes)(Joystick*);
 static int16_t (*JoystickGetAxis)(Joystick*, int);
+// (optional: newer SDL2 only; mounted guns then work without them)
+static uint16_t (*JoystickGetDeviceVendor)(int);
+static uint16_t (*JoystickGetDeviceProduct)(int);
+static const char* (*JoystickPathForIndex)(int);
 }
 // Devices SDL has no entry for wait here until one of their buttons is pressed, and only then become a player's
 // controller: some keyboards (Keychron's, for one) also present a gamepad with 16 buttons and 6 axes, which
@@ -162,6 +166,9 @@ static bool sdl_load() {
     get(sdl::JoystickNumAxes, "SDL_JoystickNumAxes");
     get(sdl::JoystickGetAxis, "SDL_JoystickGetAxis");
     if (!ok) { fe_log("[input] SDL2.dll is missing functions; Xbox controllers only"); return false; }
+    get(sdl::JoystickGetDeviceVendor, "SDL_JoystickGetDeviceVendor");    // (optional ones, after the check)
+    get(sdl::JoystickGetDeviceProduct, "SDL_JoystickGetDeviceProduct");
+    get(sdl::JoystickPathForIndex, "SDL_JoystickPathForIndex");
     // read the controllers whether or not the game window has focus (the game decides that itself), and not
     // through SDL's own event queue (nothing here empties it): the state is read each frame instead
     sdl::SetHint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
@@ -333,7 +340,33 @@ const char* joy_name(int index) {
     const char* n = sdl::JoystickNameForIndex(index);
     return n && *n ? n : "Joystick";
 }
+// Where Windows has the device (\\?\HID#VID_...), which stays the same while it stays in the same USB port: a
+// mounted gun is remembered by it. nullptr: not known. (Tests: "test:N".)
+const char* joy_path(int index) {
+    if (getenv("BBUST2_TEST_JOY")) {
+        static char t[2][8] = {"test:0", "test:1"};
+        return index >= 0 && index < 2 ? t[index] : nullptr;
+    }
+    if (!g_sdl || !sdl::JoystickPathForIndex || index < 0 || index >= joy_count()) return nullptr;
+    const char* p = sdl::JoystickPathForIndex(index);
+    return p && *p ? p : nullptr;
+}
+// The device's USB vendor and product numbers (0 when not known). Tests: BBUST2_TEST_GLOBALVR makes the test guns
+// Global VR Analog Guns.
+void joy_ids(int index, uint16_t* vid, uint16_t* pid) {
+    *vid = *pid = 0;
+    if (getenv("BBUST2_TEST_JOY")) {
+        if (getenv("BBUST2_TEST_GLOBALVR") && index >= 0 && index < 2) { *vid = 0x04B4; *pid = 0x6870; }
+        return;
+    }
+    if (!g_sdl || index < 0 || index >= joy_count()) return;
+    if (sdl::JoystickGetDeviceVendor) *vid = sdl::JoystickGetDeviceVendor(index);
+    if (sdl::JoystickGetDeviceProduct) *pid = sdl::JoystickGetDeviceProduct(index);
+}
+bool di_read_xy(int slot, const char* path, int raw[2]);   // fe_dinput.cpp
+
 // Axes 2*pair and 2*pair+1 as 0-65535 (left / top = 0 as the device reports them) and buttons 1-32 as bits.
+// The first two axes come through DirectInput when it knows the device, with Windows' calibration applied.
 // false: no such device, or it has fewer axes.
 bool joy_read(int index, int pair, int raw[2], uint32_t* buttons) {
     if (getenv("BBUST2_TEST_JOY")) return test_joy(index, pair, raw, buttons);   // (never the PC's own devices)
@@ -351,6 +384,7 @@ bool joy_read(int index, int pair, int raw[2], uint32_t* buttons) {
     if (!sdl::JoystickGetAttached(j) || sdl::JoystickNumAxes(j) < pair * 2 + 2) return false;
     raw[0] = sdl::JoystickGetAxis(j, pair * 2) + 32768;
     raw[1] = sdl::JoystickGetAxis(j, pair * 2 + 1) + 32768;
+    if (pair == 0) di_read_xy(index, joy_path(index), raw);     // (keeps SDL's values when it can't)
     uint32_t b = 0;
     for (int i = 0, n = std::min(sdl::JoystickNumButtons(j), 32); i < n; i++)
         if (sdl::JoystickGetButton(j, i)) b |= 1u << i;

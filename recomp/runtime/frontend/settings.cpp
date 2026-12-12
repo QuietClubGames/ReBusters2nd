@@ -36,6 +36,7 @@ void settings_defaults(Settings* s) {
     for (int p = 0; p < 3; p++) {
         s->mount_dev[p] = p;   // player 1 "Mounted gun 1", player 2 "Mounted gun 2"...
         s->mount_fire[p] = 0; s->mount_reload[p] = 1; s->mount_bomb[p] = 2; s->mount_coin[p] = 32; s->mount_start[p] = 32;
+        s->mount_recoil[p] = 1; s->mount_ammo_display[p] = 1; s->mount_steady[p] = 1;
     }
 }
 
@@ -108,6 +109,9 @@ static const struct { const char* key; size_t ofs; int lo, hi; } k_fields[] = {
     {"p" #n "_mounted_bomb", offsetof(Settings, mount_bomb[p]), 0, 32}, \
     {"p" #n "_mounted_coin", offsetof(Settings, mount_coin[p]), 0, 32}, \
     {"p" #n "_mounted_start", offsetof(Settings, mount_start[p]), 0, 32}, \
+    {"p" #n "_mounted_recoil", offsetof(Settings, mount_recoil[p]), 0, 1}, \
+    {"p" #n "_mounted_ammo_display", offsetof(Settings, mount_ammo_display[p]), 0, 1}, \
+    {"p" #n "_mounted_steady", offsetof(Settings, mount_steady[p]), 0, 3}, \
     {"p" #n "_mounted_cal_left", offsetof(Settings, mount_cal[p][0]), 0, 65535}, \
     {"p" #n "_mounted_cal_top", offsetof(Settings, mount_cal[p][1]), 0, 65535}, \
     {"p" #n "_mounted_cal_right", offsetof(Settings, mount_cal[p][2]), 0, 65535}, \
@@ -139,6 +143,17 @@ void settings_set_audio_device(Settings* s, const char* v) {
     s->audio_device[n] = 0;
 }
 
+// Mounted guns: a device's Windows path (no control characters; the line's end left out).
+void settings_set_mount_path(Settings* s, int player, const char* v) {
+    if (player < 0 || player > 2) return;
+    char* d = s->mount_path[player];
+    size_t n = 0;
+    for (; *v && *v != '\r' && *v != '\n' && n + 1 < sizeof s->mount_path[0]; v++)
+        if ((unsigned char)*v >= 32) d[n++] = *v;
+    while (n && d[n - 1] == ' ') n--;
+    d[n] = 0;
+}
+
 static int set_field(Settings* s, const char* key, int v) {
     for (auto& f : k_fields)
         if (!strcmp(key, f.key)) {
@@ -155,6 +170,12 @@ int settings_set(Settings* s, const char* kv) {
     int v;
     char text[128];
     if (sscanf(kv, " %63[^= ] = %127s", key, text) == 2 && !strcmp(key, "online_address")) { set_address(s, text); return 1; }
+    if (sscanf(kv, " %63[^= ] =", key) == 1 && key[0] == 'p' && key[1] >= '1' && key[1] <= '3' && !strcmp(key + 2, "_mounted_path")) {
+        const char* t = strchr(kv, '=') + 1;
+        while (*t == ' ') t++;
+        settings_set_mount_path(s, key[1] - '1', t);
+        return 1;
+    }
     if (sscanf(kv, " %63[^= ] =", key) == 1 && !strcmp(key, "sound_output")) {
         const char* t = strchr(kv, '=') + 1;
         while (*t == ' ') t++;
@@ -187,6 +208,8 @@ int settings_save(const Settings* s, const char* path) {
     for (auto& k : k_fields) fprintf(f, "%s = %d\n", k.key, *(const int*)((const char*)s + k.ofs));
     if (s->online_address[0]) fprintf(f, "online_address = %s\n", s->online_address);
     if (s->audio_device[0]) fprintf(f, "sound_output = %s\n", s->audio_device);
+    for (int p = 0; p < 3; p++)
+        if (s->mount_path[p][0]) fprintf(f, "p%d_mounted_path = %s\n", p + 1, s->mount_path[p]);
     fclose(f);
     return 1;
 }

@@ -184,18 +184,33 @@ In **Controls → Show: Mounted guns**, for each **Player**:
 
 - **Gun type:** *Mounted gun*. (Mice, light guns and controllers keep working as before for everyone else.)
 - **Mounted device:** which game controller is that player's gun (*Mounted gun 1* is the first Windows lists).
+  The gun itself is remembered, so it stays that player's when other devices are plugged in or out. If it isn't
+  plugged in, no other device is used in its place.
 - **Axes:** most boards put the first gun on axes 1 and 2 (X and Y). A board carrying two or three guns puts the
   next ones on 3 and 4, 5 and 6: give each player the same device with their own axes.
 - **Reverse X / Reverse Y:** for guns wired the other way round.
 - **Reading:** what the gun reports now and which buttons are held: move the gun and press its buttons to see
   which number each one is.
+- **Steady aim:** ignores the smallest movements of the gun so the sight doesn't shake (Off, Light, Medium,
+  Strong).
 - **Calibrate:** the menu closes; aim at the top-left corner of the picture and pull the trigger, then at the
-  bottom-right. Not needed if the gun is already calibrated in Windows and reaches every edge.
+  bottom-right. Not needed if the gun is already calibrated in Windows and reaches every edge: ReBusters 2nd
+  reads guns with the calibration saved in Windows' game controller settings (Properties → Settings →
+  Calibrate).
 - **Mounted: trigger, pump, bomb, insert coin, Start:** which of the board's buttons does each (button 1 fires,
   2 reloads and 3 throws a bomb unless you change them).
 
 A board chosen as a mounted gun is not also used as a controller. Recoil and ammo displays work through
 Hook of the Reaper as above.
+
+**Global VR Analog Guns** (USB 04B4 / 6870) are recognised by themselves: their buttons are set for them
+(trigger 1, bomb 2, pump 3), and ReBusters 2nd drives the gun's own **recoil** (a kick on every shot) and its
+two-digit **ammo display** (99 when full, the bullets left, 00 when not playing) with no other program. Each can be
+turned off for each player: **Gun's own recoil** and **Gun's ammo display**. Nothing kicks during the attract demo.
+Thanks to **Brad-D** for supplying the fix: his mounted-gun build (shown in the
+[YouTube short](https://www.youtube.com/shorts/OJF6ZyvVzGY) linked in
+[issue 7](https://github.com/QuietClubGames/ReBusters2nd/issues/7)) is where the mounted-gun ideas and the way to
+drive these guns came from.
 
 ### Controllers
 

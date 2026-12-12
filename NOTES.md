@@ -925,3 +925,28 @@ from that description (owner, 2026-12-11), not from their code.
   held: ammo counts, 0 recoil, 0 damage; real game: recoil fires. On this PC the Keychron keyboard's gamepad
   ("Keychron Link", 6 axes, 16 buttons) read as Mounted gun 1 and stayed out of the controllers. Fingerprints
   unchanged (A946DC8D0893D232 / F6DE8383EAE0219B). Not tried with a real mounted gun.
+
+## Global VR Analog Guns, from the video modder's build (2026-12-12)
+
+Brad-D, the author of the YouTube-short build, got back in touch and supplied his fix: his installed copy (based
+on 0.1.6, no source). Credited in the README and release notes (owner, 2026-12-12).
+Read without running it (llvm-objdump; it kept its symbols): work/modder/FINDINGS.md. What came over:
+
+- Global VR Analog Gun (VID 04B4 / PID 6870) feedback through HID output reports of 9 bytes (report id first):
+  recoil 02 01 01 00..., ammo 03 TT OO 00... (fe_mounted.cpp mounted_feedback_frame, on a thread of its own;
+  hid.dll loaded at run time). Shots and ammo come from fe_gun_outputs.cpp, now worked out every frame whether or
+  not Light-gun outputs is on: one kick per shot (our RAM-based shot detection, not his hook in func_80024174);
+  ammo 16-bit at 0x19B75E + p*0x60, at most 99, 00 when not active or with unlimited ammo (0x19B640 & 0x10, or
+  0x19B796/7 + p*0x60, his addresses, not checked further). None online; the display holds while paused.
+- Devices remembered by their Windows path (SDL_JoystickPathForIndex; settings pN_mounted_path); a missing gun is
+  never replaced by another device. Players set up in 0.1.12 get their path on the first good reading.
+- Windows calibration: X and Y read through DirectInput (fe_dinput.cpp; dinput8.dll at run time, our own data
+  format, range 0-65535, no dead zone), matched to SDL's device by DIPROP_GUIDANDPATH. Falls back to SDL's values.
+- Steady aim (pN_mounted_steady 0-3: 0, 0.4 %, 1 %, 2 % of the picture; edges always reached).
+- Global VR button layout (trigger 1, bomb 2, pump 3) set when the device is chosen or first bound, if the
+  buttons were still the plain 1, 2, 3.
+- Tests (silent): BBUST2_TEST_GLOBALVR (test guns count as Global VR; reports go to the log). Demo with the trigger
+  held: 0 kicks, display 99 counting down; game: 17 kicks for 17 shots (100 -> 84 plus the first, free, shot);
+  remembered path followed when the list order differs; a missing path gives no reading; steady Strong held a
+  +-0.8 % jitter still (Off: ADC 128/126). This PC's Keychron gamepad was read through DirectInput and bound by
+  path. Fingerprints unchanged. Not tried with a real Global VR gun.

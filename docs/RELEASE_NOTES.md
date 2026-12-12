@@ -1,5 +1,23 @@
 # ReBusters 2nd release notes
 
+## 0.1.13
+
+- **Global VR Analog Guns: the gun's own recoil and ammo display.** These mounted guns are recognised by
+  themselves and ReBusters 2nd drives them directly, no other program needed: a kick on every shot, and the
+  two-digit display shows the bullets (99 when full, 00 when not playing). Nothing kicks during the attract demo.
+  Each can be turned off per player (Controls > Mounted guns: Gun's own recoil, Gun's ammo display). Their
+  buttons are set for them: trigger 1, bomb 2, pump 3.
+- **Mounted guns are remembered by the device itself**, so they stay with their player when other devices are
+  plugged in or out; a gun that isn't plugged in is never replaced by another device.
+- **Windows calibration is used**: guns calibrated in Windows' game controller settings line up straight away.
+- **Steady aim** (Off, Light, Medium, Strong): small movements of the gun are ignored so the sight doesn't shake.
+- Thanks to **Brad-D** for supplying the fix: his mounted-gun build is where these came from.
+
+*Experimental: tested with a pretend gun, not yet a real Global VR gun.*
+
+Same install as before: download `ReBusters2nd-Setup.zip`, run `Setup.exe` and install into the same folder.
+Your settings, controls, save memory and save states are kept.
+
 ## 0.1.12
 
 - **Mounted guns** (issue 7), for arcade cabinets whose guns are fixed to the cabinet and wired to a board that

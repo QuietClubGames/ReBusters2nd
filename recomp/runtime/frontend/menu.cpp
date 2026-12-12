@@ -173,7 +173,14 @@ void mounted_clear_calibration(int p);
     static int get_##field(void) { return g_settings.field[g_ctl_player]; } \
     static void set_##field(int v) { g_settings.field[g_ctl_player] = v; H->settings_changed(); }
 MOUNT_ACCESS(gun_type)
-MOUNT_ACCESS(mount_dev)
+int mounted_index(int p);
+void mounted_choose_device(int p, int index);
+static int get_mount_dev(void) { const int i = mounted_index(g_ctl_player); return i >= 0 ? i : g_settings.mount_dev[g_ctl_player]; }
+static void set_mount_dev(int v) { mounted_choose_device(g_ctl_player, v); H->settings_changed(); }
+MOUNT_ACCESS(mount_recoil)
+MOUNT_ACCESS(mount_ammo_display)
+MOUNT_ACCESS(mount_steady)
+static const char* const k_steady[] = {"Off", "Light", "Medium", "Strong"};
 MOUNT_ACCESS(mount_axes)
 MOUNT_ACCESS(mount_flip_x)
 MOUNT_ACCESS(mount_flip_y)
@@ -449,10 +456,13 @@ static const Item k_controls[] = {
     BINDV("Saves page", "Opens the page with all 8 slots.", SS_FIRST + 5, view_ss),
     // mounted guns (the player chosen above)
     CHOICEV("Gun type", "Mounted gun: an arcade gun fixed to a cabinet, through a board Windows sees as a game controller. The sight goes exactly where it points.", get_gun_type, set_gun_type, k_gun_type, view_mounted),
-    DCHOICEV("Mounted device", "Which game controller is this player's gun. Players can share a board that carries two or three guns: give each its own axes.", get_mount_dev, set_mount_dev, count_mount_devs, name_mount_dev, view_mounted_on),
+    DCHOICEV("Mounted device", "Which game controller is this player's gun. The gun itself is remembered, so it stays this player's when other devices come and go. Players can share a board that carries two or three guns.", get_mount_dev, set_mount_dev, count_mount_devs, name_mount_dev, view_mounted_on),
     DCHOICEV("Axes", "The two axes the gun uses. Most boards put the first gun on 1 and 2 (X and Y), a second gun on 3 and 4.", get_mount_axes, set_mount_axes, []() { return 4; }, [](int i) { return k_mount_axes[i & 3]; }, view_mounted_on),
     CHOICEV("Reverse X", "For guns wired the other way round: the sight moves left when the gun turns right.", get_mount_flip_x, set_mount_flip_x, k_offon, view_mounted_on),
     CHOICEV("Reverse Y", "For guns wired the other way round: the sight moves up when the gun tips down.", get_mount_flip_y, set_mount_flip_y, k_offon, view_mounted_on),
+    CHOICEV("Steady aim", "Ignores the smallest movements of the gun, so the sight doesn't shake. Stronger steadies more but fine aiming moves in bigger steps.", get_mount_steady, set_mount_steady, k_steady, view_mounted_on),
+    CHOICEV("Gun's own recoil", "Global VR Analog Guns: the gun kicks on every shot by itself, no other program needed. Turn off if Hook of the Reaper or another program drives its recoil.", get_mount_recoil, set_mount_recoil, k_offon, view_mounted_on),
+    CHOICEV("Gun's ammo display", "Global VR Analog Guns: the two-digit display on the gun shows the bullets left (99 when full, 00 when not playing).", get_mount_ammo_display, set_mount_ammo_display, k_offon, view_mounted_on),
     {IT_INFO, "Reading", "What the gun reports now, and the buttons held. Move the gun and press its buttons to see which is which.", nullptr, nullptr, nullptr, 0, 0, 0, 0, nullptr, 0, nullptr, info_mounted, nullptr, nullptr, nullptr, nullptr, view_mounted_on},
     ACTIONV("Calibrate", "The menu closes: aim at the top-left corner and pull the trigger, then the bottom-right. Not needed if Windows' calibration already fits.", act_calibrate, view_mounted_on),
     ACTIONV("Clear calibration", "Forget the calibration: the whole of each axis is the whole picture again.", act_clear_calibration, view_mounted_on),

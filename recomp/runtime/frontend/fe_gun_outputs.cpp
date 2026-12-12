@@ -158,14 +158,18 @@ void start() {
 
 }   // namespace
 
+void mounted_feedback_frame(const bool shot[3], const int ammo[3], bool allowed);   // fe_mounted.cpp
+
+// Every displayed frame. The shots and ammo are worked out whether or not the setting is on: mounted Global VR
+// guns get their recoil and ammo display from them directly (fe_mounted.cpp).
 void gun_outputs_frame(bool paused) {
-    if (!g_settings.gun_outputs) { stop(); g_failed = false; return; }
-    if (g_listener == INVALID_SOCKET) {
-        if (g_failed) return;
-        start();
-        if (g_listener == INVALID_SOCKET) return;
-    }
-    pump(true);
+    bool net = g_settings.gun_outputs != 0;
+    if (!net) { stop(); g_failed = false; }
+    else if (g_listener == INVALID_SOCKET && !g_failed) start();
+    net = net && g_listener != INVALID_SOCKET;
+    if (net) pump(true);
+    bool shot[kPlayers] = {};
+    static int display[kPlayers];
 
     const uint32_t frame = hw_frame_number();
     const ULONGLONG now = GetTickCount64();
@@ -204,6 +208,14 @@ void gun_outputs_frame(bool paused) {
             p.recoil_end = now + 40;
             p.next_shot = now + 80;   // (held, the game fires every 6 frames, 100 ms; the PC clock ticks in ~16 ms)
             p.pending = false;
+            shot[i] = true;
+        }
+        // a gun's two-digit display: the bullets (16 bits, at most 99), 00 when not playing or with unlimited
+        // ammo (as the mounted-gun build of issue 7 reads it); unchanged while paused
+        if (!blocked) {
+            const bool unlimited = (hw_ram_byte(0x19B640) & 0x10) || hw_ram_byte(0x19B796 + i * 0x60) || hw_ram_byte(0x19B797 + i * 0x60);
+            const int full = hw_ram_byte(0x19B75E + i * 0x60) << 8 | ammo;
+            display[i] = active && !unlimited ? (full > 99 ? 99 : full) : 0;
         }
         set(o, now < p.recoil_end);
         set(o + 1, now < p.damage_end);
@@ -214,5 +226,6 @@ void gun_outputs_frame(bool paused) {
         p.life = life;
         p.tap = tap;
     }
-    pump(false);
+    if (net) pump(false);
+    mounted_feedback_frame(shot, display, !netplay_active());
 }

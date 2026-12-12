@@ -62,6 +62,11 @@ struct Settings {
                           // 0-65535 after the flips; all four 0 = not calibrated (the whole axis is the picture)
     // the device's buttons for the trigger, pump, bomb, coin and Start: 0-31 = button 1-32, 32 = none
     int mount_fire[3], mount_reload[3], mount_bomb[3], mount_coin[3], mount_start[3];
+    // Global VR Analog Guns (VID 04B4 / PID 6870): the gun's own recoil and two-digit ammo display, driven directly
+    int mount_recoil[3], mount_ammo_display[3];   // 1 = on (the default)
+    int mount_steady[3];  // Steady aim: 0 off, 1 light, 2 medium, 3 strong (small movements of the gun ignored)
+    char mount_path[3][260];   // the chosen device's Windows path (\\?\HID#...): the gun stays this player's when
+                               // devices are added or the PC lists them in another order; "" = by its place
     char online_address[64];   // online play: the address last typed for Join (letters, digits, . : -)
     char audio_device[160];     // Sound output: the device's name as Windows gives it, "" = Automatic (Windows' default)
 };
@@ -76,3 +81,4 @@ int  settings_quality_scale(int quality);              // render scale for a pre
 const char* settings_region_bios(int region);          // BIOS file name in hng64/
 void settings_set_address(Settings* s, const char* text);   // online_address, keeping only what an address can hold
 void settings_set_audio_device(Settings* s, const char* name);   // audio_device ("" = Automatic)
+void settings_set_mount_path(Settings* s, int player, const char* path);   // mount_path[player]
