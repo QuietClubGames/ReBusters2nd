@@ -1,0 +1,156 @@
+// Mounted guns (Controls > Show: Mounted guns; settings gun_type, mount_* for each player).
+//
+// The arcade cabinet's guns are mounted on it and report where they point through two potentiometers, one for
+// left / right and one for up / down: the game reads the two positions directly. On a PC such a gun is wired to
+// an encoder board (Ultimarc, an Arduino Pro Micro, a modified "zero delay" pad board...) that Windows sees as a
+// joystick, the gun's two potentiometers as two of its axes. With Gun type "Mounted gun" a player's sight sits
+// where those two axes say, every frame, like the cabinet; that player's mouse, keys and sticks still work but
+// the gun's position wins.
+//
+// - Mounted device: which joystick (SDL's order, "Mounted gun 1" the first). Several players can use one device
+//   when an encoder carries two or three guns (Axes: 1 and 2, 3 and 4...), each with its own buttons.
+// - Reverse X / Reverse Y: for guns wired the other way round.
+// - Calibrate: aim at the picture's top-left corner and pull the trigger, then at the bottom-right corner. Without
+//   it the whole of each axis is the whole picture, which suits guns already calibrated in Windows' own game
+//   controller settings (joy.cpl) when SDL reads the device through DirectInput.
+// - Buttons: trigger, pump, bomb, coin and Start, each one of the device's buttons 1-32 or none.
+// A device made a mounted gun is not also one of the players' controllers (fe_input.cpp).
+//
+// Tests: BBUST2_TEST_JOY (fe_input.cpp) makes up joystick readings.
+#include "fe_internal.h"
+#include "frontend.h"
+#include "settings.h"
+#include "ui.h"
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+void ui_toast_for(const char* msg, float seconds);
+void ui_toast_clear(void);
+
+namespace {
+
+// calibration, one player at a time: 1 waiting for the top-left corner, 2 for the bottom-right
+struct Cal { int step = 0; bool started = false, wait_release = true; int x0 = 0, y0 = 0; };
+Cal g_cal[3];
+
+bool held(uint32_t b, int button) { return button >= 0 && button < 32 && ((b >> button) & 1); }
+
+bool calibrated(int p) {
+    const int* c = g_settings.mount_cal[p];
+    return c[2] - c[0] > 1000 || c[0] - c[2] > 1000 ? (c[3] - c[1] > 1000 || c[1] - c[3] > 1000) : false;
+}
+
+void prompt(int p, const char* where) {
+    char m[96];
+    snprintf(m, sizeof m, "Player %d mounted gun: aim at the %s corner and pull the trigger", p + 1, where);
+    ui_toast_clear();
+    ui_toast_for(m, 60.0f);
+}
+
+}   // namespace
+
+// The gun's reading after Reverse X / Y, 0-65535; false: the device or its axes are not there.
+bool mounted_reading(int p, int raw[2], uint32_t* buttons) {
+    if (p < 0 || p > 2 || !joy_read(g_settings.mount_dev[p], g_settings.mount_axes[p], raw, buttons)) return false;
+    if (g_settings.mount_flip_x[p]) raw[0] = 65535 - raw[0];
+    if (g_settings.mount_flip_y[p]) raw[1] = 65535 - raw[1];
+    return true;
+}
+
+// Where on the picture (0..1) a reading points.
+static void to_picture(int p, const int raw[2], float* x, float* y) {
+    const int* c = g_settings.mount_cal[p];
+    if (calibrated(p)) {
+        *x = (float)(raw[0] - c[0]) / (float)(c[2] - c[0]);
+        *y = (float)(raw[1] - c[1]) / (float)(c[3] - c[1]);
+    } else {
+        *x = (float)raw[0] / 65535.0f;
+        *y = (float)raw[1] / 65535.0f;
+    }
+    *x = *x < 0 ? 0 : *x > 1 ? 1 : *x;
+    *y = *y < 0 ? 0 : *y > 1 ? 1 : *y;
+}
+
+bool mounted_uses_joystick(int index) {
+    for (int p = 0; p < 3; p++)
+        if (g_settings.gun_type[p] == 1 && g_settings.mount_dev[p] == index) return true;
+    return false;
+}
+
+int mounted_is_calibrated(int p) { return p >= 0 && p < 3 && calibrated(p); }
+int mounted_calibrating(int p) { return p >= 0 && p < 3 && g_cal[p].step != 0; }
+
+// Menu: Calibrate. The menu closes and the corners are asked for over the game.
+void mounted_calibrate(int p) {
+    if (p < 0 || p > 2) return;
+    for (auto& c : g_cal) c = Cal{};
+    g_cal[p].step = 1;
+    ui_key(UI_CLOSE, UI_DEV_KEYBOARD);
+}
+
+void mounted_clear_calibration(int p) {
+    if (p < 0 || p > 2) return;
+    memset(g_settings.mount_cal[p], 0, sizeof g_settings.mount_cal[p]);
+    fe_settings_changed();
+}
+
+void mounted_read_guns(FeGun g[3], bool blocked) {
+    // Tests: BBUST2_TEST_CALIBRATE=N starts calibrating player N's mounted gun (as the menu's Calibrate does)
+    static bool test_cal = false;
+    if (!test_cal) {
+        test_cal = true;
+        if (const char* e = getenv("BBUST2_TEST_CALIBRATE")) { for (auto& c : g_cal) c = Cal{}; g_cal[(atoi(e) + 2) % 3].step = 1; }
+    }
+    for (int p = 0; p < 3; p++) {
+        Cal& c = g_cal[p];
+        if (g_settings.gun_type[p] != 1) { c = Cal{}; continue; }
+        int raw[2];
+        uint32_t b = 0;
+        const bool ok = mounted_reading(p, raw, &b);
+        if (c.step) {
+            if (blocked) {
+                if (c.started) { c = Cal{}; ui_toast_clear(); ui_toast_for("Calibration stopped", 3.0f); }
+                continue;                              // (until the menu has closed)
+            }
+            if (!ok) { c = Cal{}; ui_toast_clear(); ui_toast_for("Calibration stopped: the mounted gun is not connected", 4.0f); continue; }
+            if (!c.started) { c.started = true; prompt(p, "top-left"); }
+            // the trigger, or any button when no trigger is set
+            const bool down = g_settings.mount_fire[p] < 32 ? held(b, g_settings.mount_fire[p]) : b != 0;
+            if (c.wait_release) { if (!down) c.wait_release = false; continue; }
+            if (!down) continue;
+            c.wait_release = true;
+            if (c.step == 1) {
+                c.x0 = raw[0]; c.y0 = raw[1]; c.step = 2;
+                prompt(p, "bottom-right");
+                continue;
+            }
+            const int dx = raw[0] - c.x0, dy = raw[1] - c.y0;
+            char m[96];
+            ui_toast_clear();
+            if ((dx > -1000 && dx < 1000) || (dy > -1000 && dy < 1000)) {
+                ui_toast_for("The two corners were too close together: calibrate again", 5.0f);
+            } else {
+                int* cal = g_settings.mount_cal[p];
+                cal[0] = c.x0; cal[1] = c.y0; cal[2] = raw[0]; cal[3] = raw[1];
+                fe_settings_changed();
+                snprintf(m, sizeof m, "Player %d mounted gun calibrated", p + 1);
+                ui_toast_for(m, 3.0f);
+                fe_log("[input] player %d mounted gun calibrated: %d,%d to %d,%d", p + 1, cal[0], cal[1], cal[2], cal[3]);
+            }
+            c = Cal{};
+            continue;                                   // (the closing pull doesn't fire)
+        }
+        if (blocked || !ok) continue;
+        FeGun& G = g[p];
+        G.active = true;
+        G.has_pos = true;
+        to_picture(p, raw, &G.x, &G.y);
+        G.dx = G.dy = 0;
+        G.btn[0] |= held(b, g_settings.mount_fire[p]);
+        G.btn[1] |= held(b, g_settings.mount_reload[p]);
+        G.btn[2] |= held(b, g_settings.mount_bomb[p]);
+        G.coin |= held(b, g_settings.mount_coin[p]);
+        G.start |= held(b, g_settings.mount_start[p]);
+    }
+}

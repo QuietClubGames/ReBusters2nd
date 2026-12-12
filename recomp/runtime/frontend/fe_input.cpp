@@ -98,6 +98,8 @@ static int (*JoystickNumHats)(Joystick*);
 static uint8_t (*JoystickGetHat)(Joystick*, int);
 static int32_t (*JoystickInstanceID)(Joystick*);
 static int (*JoystickGetAttached)(Joystick*);
+static int (*JoystickNumAxes)(Joystick*);
+static int16_t (*JoystickGetAxis)(Joystick*, int);
 }
 // Devices SDL has no entry for wait here until one of their buttons is pressed, and only then become a player's
 // controller: some keyboards (Keychron's, for one) also present a gamepad with 16 buttons and 6 axes, which
@@ -157,6 +159,8 @@ static bool sdl_load() {
     get(sdl::JoystickGetHat, "SDL_JoystickGetHat");
     get(sdl::JoystickInstanceID, "SDL_JoystickInstanceID");
     get(sdl::JoystickGetAttached, "SDL_JoystickGetAttached");
+    get(sdl::JoystickNumAxes, "SDL_JoystickNumAxes");
+    get(sdl::JoystickGetAxis, "SDL_JoystickGetAxis");
     if (!ok) { fe_log("[input] SDL2.dll is missing functions; Xbox controllers only"); return false; }
     // read the controllers whether or not the game window has focus (the game decides that itself), and not
     // through SDL's own event queue (nothing here empties it): the state is read each frame instead
@@ -228,12 +232,26 @@ static void sdl_poll() {
     if (look-- <= 0) {                            // new ones: about twice a second
         look = 30;
         const int n = sdl::NumJoysticks();
+        // a controller or waiting device just made a player's mounted gun stops being a controller
+        for (int j = 0; j < n; j++) {
+            if (!mounted_uses_joystick(j)) continue;
+            const int32_t id = sdl::JoystickGetDeviceInstanceID(j);
+            for (int i = 0; i < 4; i++)
+                if (g_sdl_pad[i] && g_sdl_id[i] == id) {
+                    fe_log("[input] controller %d (%s) is now a mounted gun", i + 1, g_pad_name[i]);
+                    sdl::ControllerClose(g_sdl_pad[i]);
+                    g_sdl_pad[i] = nullptr; g_sdl_id[i] = -1; g_pad_name[i][0] = 0; g_pad_style[i] = PAD_STYLE_XBOX;
+                    if (g_last_pad == i) g_last_pad = -1;
+                }
+            for (sdl::Joystick*& w : g_sdl_waiting)
+                if (w && sdl::JoystickInstanceID(w) == id) { sdl::JoystickClose(w); w = nullptr; }
+        }
         for (int j = 0; j < n; j++) {
             const int32_t id = sdl::JoystickGetDeviceInstanceID(j);
             bool known = false;
             for (int i = 0; i < 4; i++) known |= g_sdl_id[i] == id;
             for (sdl::Joystick* w : g_sdl_waiting) known |= w && sdl::JoystickInstanceID(w) == id;
-            if (known) continue;
+            if (known || mounted_uses_joystick(j)) continue;     // (a mounted gun is not a controller: fe_mounted.cpp)
             if (sdl::IsGameController(j)) { sdl_open(j); continue; }
             for (sdl::Joystick*& w : g_sdl_waiting)
                 if (!w) {
@@ -278,6 +296,66 @@ static void sdl_poll() {
         p.lt = (uint8_t)(std::max<int>(0, sdl::ControllerGetAxis(c, sdl::AX_LT)) >> 7);
         p.rt = (uint8_t)(std::max<int>(0, sdl::ControllerGetAxis(c, sdl::AX_RT)) >> 7);
     }
+}
+
+// ---------------------------------------------------------------- mounted guns (fe_mounted.cpp)
+// Any joystick SDL lists, in its order (index 0 is "Mounted gun 1"), read as plain axes and buttons: no
+// controller layout, no dead zone. Opened here the first time it is read; SDL counts the opens, so the same
+// device can also be open as a controller. (SDL_GameControllerUpdate, in sdl_poll, updates every joystick.)
+static sdl::Joystick* g_joy[8];
+static int32_t g_joy_id[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
+// Tests: BBUST2_TEST_JOY="F:I:x,y,buttons;..." from displayed frame F on, joystick I (0-7) reads as if its first
+// two axes were at x, y (0-65535) and its buttons held (bit 0 = button 1), whether or not it exists.
+static bool test_joy(int index, int pair, int raw[2], uint32_t* buttons) {
+    static const char* spec = getenv("BBUST2_TEST_JOY");
+    if (!spec) return false;
+    const unsigned frame = hw_frame_number();
+    bool found = false;
+    for (const char* p = spec; *p;) {
+        unsigned f = 0, i = 0, b = 0;
+        int x = 0, y = 0;
+        if (sscanf(p, "%u:%u:%d,%d,%u", &f, &i, &x, &y, &b) == 5 && f <= frame && (int)i == index && pair == 0) {
+            raw[0] = x; raw[1] = y; *buttons = b; found = true;     // (the last entry already reached wins)
+        }
+        const char* c = strchr(p, ';');
+        if (!c) break;
+        p = c + 1;
+    }
+    return found;
+}
+int joy_count(void) {
+    if (getenv("BBUST2_TEST_JOY")) return 2;
+    return g_sdl ? std::min(sdl::NumJoysticks(), 8) : 0;
+}
+const char* joy_name(int index) {
+    if (getenv("BBUST2_TEST_JOY")) return index < 2 ? "Test gun" : nullptr;
+    if (!g_sdl || index < 0 || index >= joy_count()) return nullptr;
+    const char* n = sdl::JoystickNameForIndex(index);
+    return n && *n ? n : "Joystick";
+}
+// Axes 2*pair and 2*pair+1 as 0-65535 (left / top = 0 as the device reports them) and buttons 1-32 as bits.
+// false: no such device, or it has fewer axes.
+bool joy_read(int index, int pair, int raw[2], uint32_t* buttons) {
+    if (getenv("BBUST2_TEST_JOY")) return test_joy(index, pair, raw, buttons);   // (never the PC's own devices)
+    if (!g_sdl || index < 0 || index >= joy_count()) return false;
+    const int32_t id = sdl::JoystickGetDeviceInstanceID(index);
+    if (g_joy_id[index] != id || !g_joy[index]) {
+        if (g_joy[index]) sdl::JoystickClose(g_joy[index]);
+        g_joy[index] = sdl::JoystickOpen(index);
+        g_joy_id[index] = g_joy[index] ? id : -1;
+        if (!g_joy[index]) return false;
+        fe_log("[input] mounted gun %d: %s, %d axes, %d buttons", index + 1, joy_name(index),
+               sdl::JoystickNumAxes(g_joy[index]), sdl::JoystickNumButtons(g_joy[index]));
+    }
+    sdl::Joystick* j = g_joy[index];
+    if (!sdl::JoystickGetAttached(j) || sdl::JoystickNumAxes(j) < pair * 2 + 2) return false;
+    raw[0] = sdl::JoystickGetAxis(j, pair * 2) + 32768;
+    raw[1] = sdl::JoystickGetAxis(j, pair * 2 + 1) + 32768;
+    uint32_t b = 0;
+    for (int i = 0, n = std::min(sdl::JoystickNumButtons(j), 32); i < n; i++)
+        if (sdl::JoystickGetButton(j, i)) b |= 1u << i;
+    *buttons = b;
+    return true;
 }
 
 // The slot (0-3) of a player's controller, or -1: the first connected controller is player 1, the second

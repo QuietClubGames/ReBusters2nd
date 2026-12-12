@@ -13,12 +13,16 @@
 //   MSOP_Pn_Damage  1 for 100 ms when that player's life goes down
 //   MSOP_Pn_Ammo    the player's bullets, 0 when not playing
 //   MSOP_Pn_Life    the player's life (50 = full), 0 when not playing
-// Nothing fires while paused (menu, background pause, moving the window) or in an online game.
+// Nothing fires while paused (menu, background pause, moving the window) or in an online game, and no recoil or
+// damage during the attract demo (the game playing itself; a mounted gun's trigger held then would kick with
+// the demo's shots). Ammo and life are still sent then, for guns with a display.
 //
 // Game RAM (found by the contributor; player 3 at the same distance again, checked on an autoplay run with three
 // players): life 0x19B74D + n*0x60, ammo 0x19B75F + n*0x60; a game is on when 0x1844F3 is not 0. A shot is
 // either the first one of a trigger press (0x19B793 + n*0x60 goes from 0 to 1; the ammo does not change for it)
 // or one of the shots while the trigger is held (one every 6 frames, the ammo goes down by one for a frame).
+// 0x18457F is 1 while the attract demo plays and 0 in a real game (checked over attract runs, a one-player game
+// and a three-player autoplay of 30,000 frames).
 //
 // Diagnostics: env BBUST2_GUN_OUTPUT_TRACE prints every change and the RAM values to stderr.
 #define WIN32_LEAN_AND_MEAN
@@ -171,6 +175,7 @@ void gun_outputs_frame(bool paused) {
     const bool went_back = frame < g_last_frame;     // a save state loaded, or the machine reset
     g_last_frame = frame;
     const bool playing = frame >= 480 && !blocked && hw_ram_byte(0x1844F3) > 0;
+    const bool demo = playing && hw_ram_byte(0x18457F) != 0;
     const InputFrame& in = input_current();
     // each player's trigger (active low): P1 and P2 on the first port, P3 on the second
     const bool trigger[kPlayers] = {!(in.port[0] & 0x01), !(in.port[0] & 0x10), !(in.port[1] & 0x01)};
@@ -183,19 +188,19 @@ void gun_outputs_frame(bool paused) {
         const int tap = hw_ram_byte(0x19B793 + i * 0x60);
         const bool active = playing && life > 0;
         if (g_trace && fresh && (p.ammo != ammo || p.life != life || p.active != active))
-            fprintf(stderr, "[gun-ram] frame %u P%d active %d ammo %d life %d trigger %d\n", frame, i + 1, (int)active, ammo, life, (int)trigger[i]);
-        if (blocked || !playing || went_back || !active) {
+            fprintf(stderr, "[gun-ram] frame %u P%d active %d demo %d ammo %d life %d trigger %d\n", frame, i + 1, (int)active, (int)demo, ammo, life, (int)trigger[i]);
+        if (blocked || !playing || went_back || !active || demo) {
             p.recoil_end = 0;
             p.next_shot = 0;
             p.pending = false;
-            if (blocked || !playing || went_back) p.damage_end = 0;
+            if (blocked || !playing || went_back || demo) p.damage_end = 0;
         }
-        if (fresh && playing && !went_back && p.active) {
+        if (fresh && playing && !demo && !went_back && p.active) {
             if (life < p.life) p.damage_end = now + 100;
             if (active && trigger[i] && (ammo < p.ammo || (tap && !p.tap))) p.pending = true;   // (missed shots make one, not a burst)
         }
         if (!trigger[i]) p.pending = false;
-        if (active && trigger[i] && !went_back && p.pending && now >= p.next_shot && now >= p.recoil_end && !g_out[o].value) {
+        if (active && !demo && trigger[i] && !went_back && p.pending && now >= p.next_shot && now >= p.recoil_end && !g_out[o].value) {
             p.recoil_end = now + 40;
             p.next_shot = now + 80;   // (held, the game fires every 6 frames, 100 ms; the PC clock ticks in ~16 ms)
             p.pending = false;

@@ -897,3 +897,31 @@ hits that never started; this was sounds started and then stopped early.
   song itself plays again on the same voice (every ~185 ms). WAV, 12,000 frames: about 13% louder overall (more
   sounds play to the end), no clipping. Fingerprints unchanged (A946DC8D0893D232 / F6DE8383EAE0219B).
 - Not compared against the arcade videos for this; not heard by a person.
+
+## Mounted guns (GitHub issue 7, 2026-12-12)
+
+Issue 7 asked for "Mounted Guns (Windows Calibrated)". A YouTube short shows someone's own modified build with
+Controls > Show: Mounted guns, Gun type: Mounted gun, Mounted device: Mounted gun 1 / 2, reverse axis, and the
+recoil no longer firing during the attract demo; their download link is dead and we never had their code. Built
+from that description (owner, 2026-12-11), not from their code.
+
+- fe_mounted.cpp: per player (settings gun_type, mount_dev, mount_axes, mount_flip_x/y, mount_cal, mount_fire ...
+  mount_start; settings.ini p1_gun_type, p1_mounted_*): the chosen joystick's two axes (pair 0 = axes 1 and 2 ...)
+  put the sight at that place every frame (FeGun.has_pos, after the mice, so it wins). Uncalibrated, the whole
+  axis is the whole picture; Calibrate takes the reading at the picture's top-left and bottom-right corners
+  (trigger pulls; the menu closes for it; opening the menu stops it).
+- fe_input.cpp joy_count / joy_name / joy_read: any SDL joystick in SDL's order (index 0 = "Mounted gun 1"), raw
+  axes +32768 -> 0-65535, buttons 1-32 as bits. A joystick some player has as their mounted gun is not opened
+  as a controller (or is closed as one), so its buttons and axes don't also drive a controller slot.
+- Windows calibration (joy.cpl) reaches SDL only through its DirectInput path; the in-game Calibrate covers
+  everything else.
+- Attract demo: 0x18457F is 1 while the demo plays and 0 in a real game (attract run, 1P game, 3P autoplay of
+  30,000 frames). fe_gun_outputs.cpp sends no recoil or damage then; ammo and life still go to gun displays.
+- Tests (silent): BBUST2_TEST_JOY="F:I:x,y,buttons;..." makes up joystick I's reading from frame F (never the
+  PC's own devices while set); BBUST2_TEST_CALIBRATE=N starts calibrating player N; BBUST2_CTL_VIEW=4 opens
+  Controls on Mounted guns for --menu-test pictures. Results: the game's gun ADC at 25% / 75% is 192 / 64 for X
+  and 168 / 56 for Y (centre 128 / 112), Reverse X swaps only X, a calibrated top-left corner equals a gun at the
+  very corner, the trigger fires (ammo 100 -> 84), the gun's Start button starts a game, demo with the trigger
+  held: ammo counts, 0 recoil, 0 damage; real game: recoil fires. On this PC the Keychron keyboard's gamepad
+  ("Keychron Link", 6 axes, 16 buttons) read as Mounted gun 1 and stayed out of the controllers. Fingerprints
+  unchanged (A946DC8D0893D232 / F6DE8383EAE0219B). Not tried with a real mounted gun.

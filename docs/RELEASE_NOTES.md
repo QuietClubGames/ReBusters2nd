@@ -1,5 +1,20 @@
 # ReBusters 2nd release notes
 
+## 0.1.12
+
+- **Mounted guns** (issue 7), for arcade cabinets whose guns are fixed to the cabinet and wired to a board that
+  Windows sees as a game controller (an Ultimarc encoder, an Arduino, a modified USB pad board): **Controls >
+  Show: Mounted guns**. For each player: Gun type *Mounted gun*, which device, which two axes (boards can carry
+  two or three guns), Reverse X / Y for guns wired the other way round, a live reading of the gun, Calibrate (aim
+  at the top-left and bottom-right corners), and which button is trigger, pump, bomb, coin and Start. The sight
+  goes exactly where the gun points. Mice, light guns and controllers are unchanged. *(Experimental: tested with
+  a pretend gun, not yet a real one.)*
+- **No recoil during the attract demo:** with Light-gun outputs on, guns no longer kick or rumble while the game
+  plays its demo by itself. The ammo still counts on guns with a display, and recoil works as before in a game.
+
+Same install as before: download `ReBusters2nd-Setup.zip`, run `Setup.exe` and install into the same folder.
+Your settings, controls, save memory and save states are kept.
+
 ## 0.1.11
 
 - **Sounds no longer cut off when the screen gets busy** (issue 1). The game sets up spare sound-chip voices for

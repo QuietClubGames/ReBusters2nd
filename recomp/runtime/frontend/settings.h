@@ -52,6 +52,16 @@ struct Settings {
     // 5 none. (Left and right as Windows reports them, so its left-handed setting still swaps them.)
     int mouse_fire, mouse_reload, mouse_bomb, mouse_coin, mouse_start;
     int gun_border;       // white frame round the picture for PC light guns (Sinden): 0 off, 1 thin, 2 medium, 3 thick
+    // Mounted guns (fe_mounted.cpp; Controls > Show: Mounted guns), for each player: a gun on a cabinet whose
+    // position comes from two axes of a joystick Windows sees (an encoder board, an Arduino...).
+    int gun_type[3];      // 0 mouse, light gun or controller (as before); 1 mounted gun
+    int mount_dev[3];     // which joystick: 0 = the first one SDL lists ("Mounted gun 1"), up to 7
+    int mount_axes[3];    // which two of its axes: 0 = 1 and 2 (X, Y), 1 = 3 and 4, 2 = 5 and 6, 3 = 7 and 8
+    int mount_flip_x[3], mount_flip_y[3];   // 1 = that axis is wired the other way round
+    int mount_cal[3][4];  // the gun's own reading at the picture's top-left corner (x, y) and bottom-right (x, y),
+                          // 0-65535 after the flips; all four 0 = not calibrated (the whole axis is the picture)
+    // the device's buttons for the trigger, pump, bomb, coin and Start: 0-31 = button 1-32, 32 = none
+    int mount_fire[3], mount_reload[3], mount_bomb[3], mount_coin[3], mount_start[3];
     char online_address[64];   // online play: the address last typed for Join (letters, digits, . : -)
     char audio_device[160];     // Sound output: the device's name as Windows gives it, "" = Automatic (Windows' default)
 };

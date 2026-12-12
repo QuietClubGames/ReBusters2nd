@@ -62,6 +62,7 @@ An unofficial PC version of SNK and ADK's 1998 Hyper Neo Geo 64 light-gun shoote
 | **No light gun needed** | The mouse is your gun: point and click to fire, right-click to reload, middle-click for a bomb. |
 | **Up to three players** | Each player can have their own mouse, controller or set of keys. With "one mouse per player", each mouse's first click claims the next gun. |
 | **PC light guns** | Sinden, GUN4IR and the like point straight at the screen, with a white-border option for Sinden, the sights can be hidden, and guns with recoil can kick on every shot (through Hook of the Reaper). *(Experimental.)* |
+| **Mounted guns** | Arcade guns fixed to a cabinet, through an encoder or Arduino board: the sight sits exactly where the gun points, with reversed axes, calibration and up to three guns on one board. *(Experimental.)* |
 | **Controllers** | **Most pads work**: Xbox, PlayStation, Switch, 8BitDo, arcade sticks and other USB pads (through SDL), for all three players, with the buttons named as on your pad. The stick aims faster the further you push it, two ready-made layouts, full remapping. |
 | **Sharper 3D** | The 3D is redrawn on your graphics card at your screen's resolution. Or keep the original picture (F9 switches). |
 | **Your screen, your way** | Window, borderless or exclusive full screen; 4:3, stretched or pixel-perfect scaling; sharp, smooth, scanlines, or the look of an arcade monitor (**CRT**, flat or curved). |
@@ -168,7 +169,33 @@ the Reaper then fires the gun's solenoid or rumble on every shot, tapped or held
 `bbust2`: download [bbust2.txt](extras/hook_of_the_reaper/bbust2.txt) (also attached to each release) and put
 it in Hook of the Reaper's game files folder. It is jackiebrown098's file from
 [issue 4](https://github.com/QuietClubGames/ReBusters2nd/issues/4), with player 3 added. The outputs are `MSOP_P1_Recoil`, `MSOP_P1_Damage`, `MSOP_P1_Ammo` and `MSOP_P1_Life`, and the same for
-P2 and P3. Leave the setting off if you don't use it.
+P2 and P3. Leave the setting off if you don't use it. Guns with an **ammo display** show each player's bullets
+through the same file. During the attract demo (the game playing itself) the ammo still counts on the displays,
+but nothing kicks or rumbles.
+
+### Mounted guns (arcade cabinets) *(experimental)*
+
+The arcade cabinet's guns are fixed to it and tell the game where they point through two potentiometers. On a
+PC such a gun is wired to a board that Windows sees as a game controller: an Ultimarc encoder, an Arduino
+(Pro Micro and the like), a modified USB pad board. ReBusters 2nd reads the gun's two axes and puts the sight
+exactly where it points, the way the cabinet does.
+
+In **Controls → Show: Mounted guns**, for each **Player**:
+
+- **Gun type:** *Mounted gun*. (Mice, light guns and controllers keep working as before for everyone else.)
+- **Mounted device:** which game controller is that player's gun (*Mounted gun 1* is the first Windows lists).
+- **Axes:** most boards put the first gun on axes 1 and 2 (X and Y). A board carrying two or three guns puts the
+  next ones on 3 and 4, 5 and 6: give each player the same device with their own axes.
+- **Reverse X / Reverse Y:** for guns wired the other way round.
+- **Reading:** what the gun reports now and which buttons are held: move the gun and press its buttons to see
+  which number each one is.
+- **Calibrate:** the menu closes; aim at the top-left corner of the picture and pull the trigger, then at the
+  bottom-right. Not needed if the gun is already calibrated in Windows and reaches every edge.
+- **Mounted: trigger, pump, bomb, insert coin, Start:** which of the board's buttons does each (button 1 fires,
+  2 reloads and 3 throws a bomb unless you change them).
+
+A board chosen as a mounted gun is not also used as a controller. Recoil and ammo displays work through
+Hook of the Reaper as above.
 
 ### Controllers
 
@@ -290,7 +317,7 @@ the Sound page; the System page; the Quit box.*
 | **Save states** | Eight slots with pictures and dates: Enter (A) load, F5 (X) save here, Delete (Y) delete. Saving over a filled slot replaces it at once; deleting asks for a second press |
 | **Picture** | Window / borderless / exclusive full screen, window size, monitor, picture shape (4:3, stretch, whole-number), sides (what fills the screen beside the 4:3 picture: black, a dark blurred copy of the game, or bezel art of your own), enhanced or original graphics, quality, screen filter (sharp, smooth, scanlines, CRT, CRT curved, with a preview card showing the paused game close up through it), frame pacing, graphics card, light-gun border, frame-rate counter |
 | **Sound** | Volume, Music and Effects (each against the other, so you can turn the music down under the gunfire), gun speaker (a slider for the sounds the cabinet played from a small speaker inside each gun, such as the buzz while firing and the reload click; 50% is its usual level), every hit plays (on), mute, sound in the background (on / off), sound output (Automatic or any of the PC's speakers, headphones, TVs) |
-| **Controls** | Mice (one player, or one per player), mouse speed, show crosshairs, light-gun outputs, controller schemes, keys and buttons for each player, sticks, stick speed, dead zone, restore defaults |
+| **Controls** | Mice (one player, or one per player), mouse speed, show crosshairs, light-gun outputs, mounted guns, controller schemes, keys and buttons for each player, sticks, stick speed, dead zone, restore defaults |
 | **System** | The arcade's settings (below), the BIOS region, the arcade's operator menu, pause in the background (off unless you turn it on), Menu style (Tabs, Two steps or Quick), Menu mouse, Game buttons in the menu (on), cheats (infinite life, bombs, credits) |
 | **Online** | Experimental. Host a game, join one by address, input delay, this PC's address, leave |
 | **Quit** | A small box: back to the game, restart the game, or quit to the desktop |

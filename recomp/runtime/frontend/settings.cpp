@@ -33,6 +33,10 @@ void settings_defaults(Settings* s) {
     s->mouse_speed = 100;
     s->stick_speed = 100;
     s->mouse_fire = 0; s->mouse_reload = 1; s->mouse_bomb = 2; s->mouse_coin = 3; s->mouse_start = 4;
+    for (int p = 0; p < 3; p++) {
+        s->mount_dev[p] = p;   // player 1 "Mounted gun 1", player 2 "Mounted gun 2"...
+        s->mount_fire[p] = 0; s->mount_reload[p] = 1; s->mount_bomb[p] = 2; s->mount_coin[p] = 32; s->mount_start[p] = 32;
+    }
 }
 
 int settings_quality_scale(int q) {
@@ -92,6 +96,26 @@ static const struct { const char* key; size_t ofs; int lo, hi; } k_fields[] = {
     {"mouse_bomb", offsetof(Settings, mouse_bomb), 0, 5},
     {"mouse_coin", offsetof(Settings, mouse_coin), 0, 5},
     {"mouse_start", offsetof(Settings, mouse_start), 0, 5},
+    // mounted guns, per player (fe_mounted.cpp; buttons 0-31 = button 1-32, 32 = none)
+#define MOUNTED_KEYS(n, p) \
+    {"p" #n "_gun_type", offsetof(Settings, gun_type[p]), 0, 1}, \
+    {"p" #n "_mounted_device", offsetof(Settings, mount_dev[p]), 0, 7}, \
+    {"p" #n "_mounted_axes", offsetof(Settings, mount_axes[p]), 0, 3}, \
+    {"p" #n "_mounted_reverse_x", offsetof(Settings, mount_flip_x[p]), 0, 1}, \
+    {"p" #n "_mounted_reverse_y", offsetof(Settings, mount_flip_y[p]), 0, 1}, \
+    {"p" #n "_mounted_fire", offsetof(Settings, mount_fire[p]), 0, 32}, \
+    {"p" #n "_mounted_pump", offsetof(Settings, mount_reload[p]), 0, 32}, \
+    {"p" #n "_mounted_bomb", offsetof(Settings, mount_bomb[p]), 0, 32}, \
+    {"p" #n "_mounted_coin", offsetof(Settings, mount_coin[p]), 0, 32}, \
+    {"p" #n "_mounted_start", offsetof(Settings, mount_start[p]), 0, 32}, \
+    {"p" #n "_mounted_cal_left", offsetof(Settings, mount_cal[p][0]), 0, 65535}, \
+    {"p" #n "_mounted_cal_top", offsetof(Settings, mount_cal[p][1]), 0, 65535}, \
+    {"p" #n "_mounted_cal_right", offsetof(Settings, mount_cal[p][2]), 0, 65535}, \
+    {"p" #n "_mounted_cal_bottom", offsetof(Settings, mount_cal[p][3]), 0, 65535},
+    MOUNTED_KEYS(1, 0)
+    MOUNTED_KEYS(2, 1)
+    MOUNTED_KEYS(3, 2)
+#undef MOUNTED_KEYS
 };
 
 // The one setting that is text: an address for online play. Only the characters an address can have are kept.
