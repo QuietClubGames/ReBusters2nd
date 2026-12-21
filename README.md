@@ -88,7 +88,7 @@ trigger, a pump to reload, and a bomb button. Six stages, a boss at the end of e
 - 64-bit Windows 10 or 11.
 - A graphics card with Direct3D 11.
 - Your own `bbust2.zip` and `hng64.zip` (see the note at the top).
-- About 600 MB of free disk space while installing. The installed game takes about 120 MB.
+- About 600 MB of free disk space while installing. The installed game takes about 41 MB.
 - A mouse. Extra mice, game controllers (Xbox, PlayStation, Switch, 8BitDo, arcade sticks and most other USB
   pads) or a PC light gun for more players; the keyboard always works.
 
@@ -99,8 +99,10 @@ trigger, a pump to reload, and a bomb button. Six stages, a boss at the end of e
 2. Run **`Setup.exe`**.
 3. Choose your `bbust2.zip` and `hng64.zip` and where to install, then press **Install**.
 
-Setup checks the ROMs, builds the game from them on your PC and adds desktop and Start menu shortcuts. It
-takes a minute or two. No administrator rights are needed and nothing is downloaded: everything Setup uses
+Setup checks the ROMs, builds the game from them on your PC and adds desktop and Start menu shortcuts and an
+entry in Windows' **Apps & features** list (untick any of the three boxes for what you don't want). It keeps a
+copy of your two zips in the install's `roms` folder and the game reads its ROMs straight from them, so nothing
+is unpacked. It takes a minute or two. No administrator rights are needed and nothing is downloaded: everything Setup uses
 is in the folder you unzipped, which you can delete afterwards. Setup also makes the pause menu's picture and
 the game's icon from your own ROMs, so the download holds none of the game's artwork.
 
@@ -119,8 +121,9 @@ controls and the arcade's saved records are kept.
 
 ### Uninstalling
 
-**Windows Settings → Apps → ReBusters 2nd → Uninstall**, or run `Uninstall.exe` in the install folder. It
-asks whether to keep your settings, and removes only the game's own files.
+**Windows Settings → Apps → ReBusters 2nd → Uninstall**, or run `Uninstall.exe` in the install folder (the
+only way if you unticked **Apps & features entry** in Setup). It asks whether to keep your settings, and removes
+only the game's own files.
 
 ## How to play
 
@@ -442,6 +445,7 @@ game, your controls to the other player.
 | `bezel.png` | Yours to add, if you like: a picture (any size, transparent parts allowed) shown beside the game with **Picture > Sides: Bezel art**. It is drawn only outside the game's picture, so it never covers the play or moves the aim |
 | `bbust2.log` | What happened in the last run. `bbust2.old.log` is the run before |
 | `setup.log` | What Setup did |
+| `roms\` | Setup's copies of your `bbust2.zip` and `hng64.zip`, which the game reads its ROMs from, and `zips.txt`, its list of where each file is |
 | `SDL2.dll`, `gamecontrollerdb.txt` | Controller support. A newer `gamecontrollerdb.txt` from SDL_GameControllerDB can replace this one |
 
 To start completely fresh, delete `settings.ini`, `controls.ini` and `nvram.bin` while the game is closed.

@@ -1,5 +1,21 @@
 # ReBusters 2nd release notes
 
+## 0.1.14
+
+Setup and the size on disk. The game itself plays exactly as before.
+
+- **An "Apps & features entry" box in Setup**, next to the two shortcut boxes. Untick it and Setup writes
+  nothing to the Windows registry, so ReBusters 2nd doesn't appear in Windows' list of installed apps. To
+  uninstall it then, run `Uninstall.exe` in the game folder (it is always there now). (`Setup.exe /noregister`
+  starts with the box unticked.)
+- **The game reads its ROMs straight from your zips:** Setup keeps a copy of `bbust2.zip` and `hng64.zip` in the
+  install's `roms` folder instead of unpacking them, so the installed game takes about 41 MB instead of 116 MB.
+  Updating an older install removes the unpacked files.
+- Uninstalling also removes the controller files (`SDL2.dll`, `gamecontrollerdb.txt`).
+
+Same install as before: download `ReBusters2nd-Setup.zip`, run `Setup.exe` and install into the same folder.
+Your settings, controls, save memory and save states are kept.
+
 ## 0.1.13
 
 - **Global VR Analog Guns: the gun's own recoil and ammo display.** These mounted guns are recognised by

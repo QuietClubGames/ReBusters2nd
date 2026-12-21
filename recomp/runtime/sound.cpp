@@ -9,6 +9,7 @@
 // of cycles, and the sound chip's 44.1 kHz output is derived from the V53's own cycle count,
 // so chip register writes happen at the right sample.
 #include "hw.h"
+#include "romfs.h"
 #include "video.h"
 extern "C" unsigned fe_fastforward_to(void);   // fe_window.cpp: demos fast-forward, silent
 extern "C" unsigned g_ff_clears_seen;          // stage-clear tunes so far (for the demo fast-forward)
@@ -181,13 +182,12 @@ extern "C" void sound_init(const char* rom_dir, uint32_t ticks_per_frame, int pl
     const char* sd[3] = {"004-sd01a.77", "004-sd02a.78", "004-sd03a.79"};
     for (int i = 0; i < 3; i++) {
         std::string path = std::string(rom_dir) + "/bbust2/" + sd[i];
-        FILE* f = fopen(path.c_str(), "rb");
-        if (!f || fread(&rom[i * 0x400000], 1, 0x400000, f) != 0x400000) {
-            if (f) fclose(f);
+        std::vector<uint8_t> chip;          // from disk, or from the player's zips (romfs.h)
+        if (!romfs_read(path, chip) || chip.size() < 0x400000) {
             fprintf(stderr, "[sound] can't read %s: sound disabled\n", path.c_str());
             return;
         }
-        fclose(f);
+        memcpy(&rom[i * 0x400000], chip.data(), 0x400000);
     }
     g_dsp.init(std::move(rom));
     g_dsp.drq_handler = [](bool s) { if (!s) g_cpu.dreq(3, false); };

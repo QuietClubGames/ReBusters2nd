@@ -950,3 +950,15 @@ Read without running it (llvm-objdump; it kept its symbols): work/modder/FINDING
   remembered path followed when the list order differs; a missing path gives no reading; steady Strong held a
   +-0.8 % jitter still (Off: ADC 128/126). This PC's Keychron gamepad was read through DirectInput and bound by
   path. Fingerprints unchanged. Not tried with a real Global VR gun.
+
+## 2026-12-21: Setup tickbox and playing from the zips (done for all the recomps at once)
+
+- **Apps & features tickbox** (ReSho64 #5): a third box in Setup's shortcut row, ticked by default; unticked =
+  what `/noregister` does (no registry write). Uninstall.exe is now always copied into the game folder, and
+  the uninstall also removes SDL2.dll and gamecontrollerdb.txt.
+- **ROMs read from the player's zips** (ReSho64 #6): Setup copies the zips into `<dest>/roms` (`bbust2.zip`,
+  `hng64.zip`) with `roms/zips.txt` (ROM file, zip copy, entry name, found by checksum) and removes the unpacked
+  folders, but only after a short headless run from the zips passes. `runtime/romfs.cpp` (own zip + Deflate
+  reader) reads a ROM file from disk if it exists, else from the zip. Install 116 -> 41 MB. Dumped frames
+  600 / 1500 / 2999 identical to the unpacked run; update over an old install keeps settings; uninstall removes
+  the copies.
